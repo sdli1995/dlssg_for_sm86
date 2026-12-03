@@ -89,6 +89,11 @@ CaptureStartKey=0
   `sm86_replay`、`capture_compare.py` 与 `replay_check.py` 的 `scene_cross_check` 都跟着 `source` 取字节和 footprint。
   4X 下每组约 465 MB → 208 MB，回读的 PCIe 时间同比减少。引用只在**连续录下的同一组内**成立（index 1 重填表、
   断组清表），所以和 `CaptureNoStall` 的整组录制天然配套。
+- **最小可复现格式（`minimal_v2`，默认启用，`CaptureCompress=1`）**：在保持 **100% 无损逐位可复现** 的前提下大幅缩减显存、带宽与磁盘体积：
+  - **仅 mip 0 / slice 0**：跳过游戏渲染目标池里无用的高 mip 级与数组切片；
+  - **DRS / 渲染目标池子矩形裁剪**：当游戏通过 `DLSSG.*Subrect*` 传入有效子区域时，仅回读/落盘有效像素区域（深度模板纹理按 D3D12 规范在写盘线程 CPU 裁剪，重放时精确还原至原始坐标）；
+  - **跨帧 SHA-256 平面去重 + 后台无损 RFC 1950 zlib 压缩（`.bin.zlib`）**：写盘线程对 ≥4 KiB 平面进行无损压缩，若体积不减小自动保留原 `.bin`；若同内容平面此前已存盘则仅写 `stored:false, dedup:"sha256", source:"..."`；
+  - **紧凑元数据**：`params.json` 紧凑单行 JSON、`probe[]` 折叠每个参数的冗余多槽位别名（保留唯一权威可复现值）、`reads[]` 省略重复失败读取，取消每个平面的冗余 `<stem>.json` 侧车文件；`manifest.json` 附带 `compaction` 与 `reproducibility` 摘要。设为 `CaptureCompress=0` 可关闭压缩（仍保持向后兼容）。
 - 抓取只对 **D3D12** 有效（Vulkan 的 DLSS-G 走另一套接口，没有实现）。
 - 录完之后这套机制自动停下（`capture_done`），游戏继续正常跑，写盘线程退出。
 

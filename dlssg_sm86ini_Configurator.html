@@ -442,6 +442,71 @@
     background:rgba(0,113,197,.14);
     border-color:rgba(0,145,255,.28);
   }
+
+  /* ===== RayReconstruction 卡片：光追紫青主题 ===== */
+  .card[data-sec="RayReconstruction"]{
+    background:linear-gradient(148deg,
+      rgba(255,255,255,.085) 0%,
+      rgba(255,255,255,.028) 38%,
+      rgba(255,255,255,.045) 72%,
+      rgba(139,92,246,.11) 100%);
+  }
+  .card[data-sec="RayReconstruction"]::after{
+    background:linear-gradient(115deg,
+      rgba(255,255,255,.18) 0%,
+      rgba(255,255,255,0) 26%,
+      rgba(255,255,255,0) 74%,
+      rgba(167,139,250,.18) 100%);
+  }
+  .card[data-sec="RayReconstruction"] .sec-name{
+    color:#f5f0ff;
+    background:linear-gradient(180deg, #b794f6, #7c3aed 58%, #5b21b6);
+    box-shadow:0 0 20px -5px rgba(139,92,246,.95);
+  }
+  .card[data-sec="RayReconstruction"] .field-head label::before{
+    background:linear-gradient(180deg, #c4b5fd, #7c3aed);
+    box-shadow:0 0 12px rgba(139,92,246,.9);
+  }
+  .card[data-sec="RayReconstruction"] .ctl:focus{
+    border-color:rgba(167,139,250,.9);
+    background:linear-gradient(180deg, rgba(0,0,0,.6), rgba(22,12,42,.4));
+    box-shadow:
+      0 0 0 3px rgba(139,92,246,.18),
+      inset 0 1px 0 rgba(255,255,255,.09),
+      0 0 24px -8px rgba(139,92,246,.9);
+  }
+  .card[data-sec="RayReconstruction"] select.ctl{
+    background-image:
+      linear-gradient(180deg, rgba(0,0,0,.55), rgba(0,0,0,.32)),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='7' viewBox='0 0 11 7'%3E%3Cpath fill='%23a78bfa' d='M5.5 7 0 0h11z'/%3E%3C/svg%3E");
+  }
+  .card[data-sec="RayReconstruction"] .help code{
+    color:#d8b4fe;
+    background:rgba(139,92,246,.14);
+    border-color:rgba(167,139,250,.28);
+  }
+
+  /* ===== 非常用 / 诊断分组分隔条 ===== */
+  .group-divider{
+    display:flex; align-items:center; gap:12px;
+    margin:26px 4px 16px;
+    font-size:11.5px; font-weight:700; letter-spacing:1.1px;
+    text-transform:uppercase; color:var(--dim);
+  }
+  .group-divider::before,
+  .group-divider::after{
+    content:""; flex:1; height:1px;
+    background:linear-gradient(90deg, transparent, rgba(255,255,255,.14), transparent);
+  }
+  .card.advanced-card .sec-name{
+    color:#d4dcd2;
+    background:linear-gradient(180deg, rgba(255,255,255,.20), rgba(255,255,255,.09));
+    box-shadow:none;
+  }
+  .card.advanced-card .field-head label::before{
+    background:linear-gradient(180deg, rgba(255,255,255,.45), rgba(255,255,255,.18));
+    box-shadow:none;
+  }
 </style>
 </head>
 <body>
@@ -494,116 +559,56 @@
 
 <div id="toast"></div>
 
-<!-- ================= 默认 INI（原样内嵌，注释与格式零损失） ================= -->
-<script type="text/plain" id="defaultIni">; DLSSG SM86 - frame generation for Ampere (RTX 30) and newer.
-; Copy version.dll, this INI and the dlssg_sm86\ folder beside the rendering EXE. Use ONE proxy DLL at a time:
-; version.dll first. Only if the game never loads it, delete it and try the proxies in alternatives\ one by one, in this
-; order: winmm.dll, dbghelp.dll, dinput8.dll, then dxgi.dll or d3d12.dll (render-path proxies: last resort, never both).
-; See alternatives\README.md.
-; The DLSS-G runtime, the SM86 backend, the kernel packs and the super-resolution snippet are FILES under dlssg_sm86\,
-; found relative to the proxy's own folder - nothing is embedded and nothing is ever written to %LOCALAPPDATA%. Restart
-; the game after changing this file.
-; This is the full release configuration: four consistency tiers. Every diagnostic / compatibility / performance knob
-; still works but is left out here and takes its safe, validated default; the complete list is in docs\INSTALL.md / INSTALL.en.md
-; (advanced / diagnostic keys).
-; A value that is invalid or out of range is never replaced by a default: the log gets one configuration_invalid and the
-; feature it belongs to is not enabled (frame generation as with Enabled=0, super resolution as with Mode=Off).
-; 值写错或越界不会被换成默认值：日志记一条 configuration_invalid，该键所属功能不启用（帧生成同 Enabled=0，超分同 Mode=Off）。
-; RTX 20 (Turing) 用这份文件即可，不需要加任何键：内核族按物理显卡自动选到 SM75，游戏那道架构闸门也自动放行。
-; 其余进阶键（Router / KernelImage / SpoofArchToGame / 抓取与诊断等）全部见 docs\INSTALL.md。
-; 两个插帧引擎：公共键在 [FrameGeneration] / [Runtime] / [Logging]，DLSS 专用键在 [DLSSG]，XeSS 专用键在 [XeSSFG]；另一个引擎的键不读。
-; Two engines: common keys in [FrameGeneration] / [Runtime] / [Logging], DLSS-only keys in [DLSSG], XeSS-only in [XeSSFG].
+<!-- ================= 默认 INI（与 config/dlssg_sm86.ini 保持完全同步） ================= -->
+<script type="text/plain" id="defaultIni">; DLSSG SM86 - Copy version.dll, this INI, and dlssg_sm86\ beside the game EXE (one proxy DLL only; see alternatives\README.md).
+; RTX 20 (SM75) / RTX 30 (SM86) auto-detected. Restart game after editing. Invalid values disable that feature (check log).
+; 将 version.dll、本 INI 与 dlssg_sm86\ 复制到游戏主程序旁（仅放一个代理 DLL）；修改后重启生效；填错值会停用对应功能。
 
 [General]
-; 1 = frame generation on (our bundled, Ampere-optimized DLSS-G runtime). 0 = off: the game's own DLSS-G loads
-; unchanged, which means no frame generation on Ampere. The proxy still forwards the real system DLL either way.
+; 1 = Frame Generation on, 0 = off / 1 = 开启帧生成，0 = 关闭
 Enabled=1
 
 [FrameGeneration]
-; Engine: DLSS = NVIDIA's DLSS-G model on this project's SM86/SM75 kernels (default). XeSS = Intel's XeSS-FG model 15
-; (as ported by MFG-Unlocker 1.6.0; its 2X is model 18) on this project's own runner (dlssg_sm86\xefg\xefg_kernels.dll;
-; Intel's libxess_fg.dll is not used): 2X / 3X / 4X (MaxGeneratedFrames 1-3). A back buffer it cannot run (RGBA16F) is
-; refused, it never falls back to DLSS.
-; 插帧引擎：DLSS = NVIDIA DLSS-G 模型（本项目的 SM86/SM75 内核，默认）；XeSS = Intel XeSS-FG model 15（MFG-Unlocker 1.6.0
-; 的移植，2X 是 model 18）在本项目自己的运行器上跑，不用 Intel 的 libxess_fg.dll：2X / 3X / 4X（MaxGeneratedFrames 1-3）；
-; 它跑不了的后缓冲格式（RGBA16F）直接拒绝，不退回 DLSS。
+; Engine: DLSS (NVIDIA, default) | XeSS (Intel XeSS-FG, 2X-4X only, no fallback)
 Engine=DLSS
-; Generated frames per real frame: 3 = 4X (factory default), 5 = 6X (the most the bundled runtime 310.9.16 supports).
-; A requirement, not a hint: it is advertised to the game exactly (a driver profile cannot lower it), and the game's own
-; menu may pick less. Where it cannot be served (above 5, above 3 under Engine=XeSS, an old 2X-only game plugin) frame
-; generation is not enabled and the log says why (max_generated_frames_unsupported). A game whose own Streamline plugin
-; is 4X stays at 4X either way.
-; 每个真实帧生成几帧：3 = 4X（出厂），5 = 6X（随包运行库 310.9.16 的上限）。这是要求不是上限：原样告诉游戏（驱动 profile
-; 压不低它），游戏菜单可以选更低。做不到时（超过 5、Engine=XeSS 时超过 3、只能 2X 的旧插件）帧生成不启用并在日志里说明。
+; Generated frames per real frame: 1=2X, 2=3X, 3=4X (default), 4=5X, 5=6X (DLSS only; XeSS max 3)
 MaxGeneratedFrames=3
 
 [DLSSG]
-; Read only by Engine=DLSS. / 只对 Engine=DLSS 生效。
-; Consistency tier: how far the generated image may move from what the official NVIDIA runtime would produce. The old
-; places [FrameGeneration] Optimized / [Compatibility] OptimizedKernels are no longer read.
-; 一致性档位：允许生成的画面偏离官方运行库多远。数字越大越快、离官方画面越远。旧位置 [FrameGeneration] Optimized /
-; [Compatibility] OptimizedKernels 不再读取。
-; 0 = stock, the runtime's original numerics only / 原厂内核，不做任何加速（最保守）
-; 1 = every acceleration that keeps the output BIT-IDENTICAL to the official runtime (default)
-;     / 默认：全部逐位一致的加速（画面与官方完全相同）
-; 2 = tier 1 plus lossy image kernels. Not bit-identical: 44-53 dB PSNR against the official output on real 4K
-;     captures, lowest on the fastest motion; side by side against ground truth, no difference from tier 1 was visible.
-;     / 在档位 1 上再加有损图像内核。不再逐位一致：真实 4K 抓取上对官方输出 PSNR 44-53 dB（运动越快越低）；
-;     对着真值并排看，与档位 1 看不出差别。
-; 3 = everything lossy that is still faster / 全部有损加速（画质代价最大，最快）
-; Tiers 2 and 3 are not bit-exact. / 档位 2、3 不再逐位一致。
+; Only for Engine=DLSS / 仅 Engine=DLSS 生效
+; 0=stock, 1=bit-exact accel (default), 2=tier 1 + lossy image kernels, 3=max lossy speed
 Optimized=1
-; DLSS-G render preset. What is written here runs, whatever the game or a driver profile asks for.
-; A (default) = UI recomposition off, FG Lite off. B = UI recomposition on (cleaner HUD/UI inside generated frames), but
-; only when the game hands DLSS-G both a HUD-less image and a UI plane; most games do not, and then B looks like A.
-; C = FG Lite: lighter candidate blending, about 32-54 % less GPU time per generated frame, slightly lower image quality
-; (mostly on the HUD and at occlusion edges); uses this project's accelerated kernels like the default.
-; Auto was removed on 2026-10-22 (it runs as A); the old place [Compatibility] Preset is no longer read.
-; 渲染预设：这里写什么就跑什么，游戏或驱动配置要别的也不变。A（默认）= 不做 UI 重组、不开轻量插帧；B = UI 重组（游戏同时
-; 交出无 HUD 画面和 UI 平面时才有效果，多数游戏不交，那时与 A 相同）；C = 轻量插帧：每个生成帧 GPU 时间约少 32-54 %，
-; 画质略低（主要在 HUD 与遮挡边缘）。Auto 已于 2026-10-22 删除（按 A）；旧位置 [Compatibility] Preset 不再读取。
+; A=default, B=UI recomposition, C=FG Lite (faster, slightly lower HUD/edge quality)
 Preset=A
 
 [XeSSFG]
-; Read only by Engine=XeSS. / 只对 Engine=XeSS 生效。
-; Optical-flow resolution: Coarse / Middle / Fine; finer is slower. / 光流分辨率：Coarse / Middle / Fine，越细越慢。
-; CoarseAt4K = Coarse when the output has >= 3840x2160 pixels, else Middle. / CoarseAt4K = 输出像素 >= 3840x2160 时 Coarse，否则 Middle。
+; Only for Engine=XeSS / 仅 Engine=XeSS 生效
+; Optical flow: Coarse | Middle (default) | Fine | CoarseAt4K (Coarse >= 4K, else Middle)
 FlowResolution=Middle
-; Auto = same as 0 (default): the back buffer is the network source and the whole image, UI included, is
-; interpolated, whether the game supplies a HUD-less image or not (C139). 1 = always (a game that supplies none ends with an error); 0 = never.
-; Auto = 与 0 相同（默认）：整幅画面（含 UI）一起插值，游戏给不给无 HUD 画面都一样（C139）；1 = 一律用（游戏没给就报错退出）；0 = 不用。
+; UI composition: Auto/0=off (default, interpolate full frame), 1=strict HUD-less + UI composite
 UseHudless=Auto
-; (The model is Intel's model 15 as ported by MFG-Unlocker 1.6.0 - MIT; 46 of its programs fall under Intel's XeSS SDK
-; terms, THIRD_PARTY_NOTICES.txt - whose 2X is model 18; it ships inside xefg_kernels.dll. The Model key was removed on
-; 2026-10-26 and is not read. RTX 3070, 4X: faster than DLSS default at 1440p, slower at 4K.)
-; （模型是 MFG-Unlocker 1.6.0 移植的 Intel model 15——MIT；其中 46 个程序归 Intel XeSS SDK 条款，见 THIRD_PARTY_NOTICES.txt——
-; 2X 是 model 18，随包在 xefg_kernels.dll 里。Model 键 2026-10-26 删除，不再读取。RTX 3070 4X：1440p 比 DLSS 默认快，4K 比它慢。）
+
+[SuperResolution]
+; RTX 30 / 20 only. Off (default) | Auto-PERF (Performance tier) | Auto-INT8 (Precision tier)
+; Global preset override: M-PERF / L-PERF (Performance) | M-INT8 / L-INT8 (Precision) | M-FP16 / L-FP16 (baseline)
+Mode=Off
+
+[RayReconstruction]
+; RTX 30 / 20 only (driver >= 580). Off (default) | Performance (100% dense zero-flicker fast path) | Mixed (Precision high-fidelity)
+Mode=Off
+
+; --- Advanced / Diagnostics (rarely needed) / 以下为非常用与诊断项 ---
+
+[Runtime]
+; Bundled (default, dlssg_sm86\runtime\nvngx_dlssg.dll) | External | Pinned (advanced)
+Mode=Bundled
 
 [Logging]
-; 0 = off, 1 = errors, 2 = configuration and capability, 3 = kernel and evaluation traces. Written to Directory.
-; One file, Directory\dlssg_sm86.log, shared by every module of every process; each line starts with the local time,
-; pid, EXE name and level letter (E = 1, I = 2, D = 3), then the JSON record. Filter by EXE name or pid for one game.
-; 0 = 关闭，1 = 错误，2 = 配置与能力，3 = 内核与 Evaluate 追踪。所有模块、所有进程都追加写 Directory\dlssg_sm86.log 这一个文件；
-; 每行先是本地时间、pid、EXE 名和级别字母（E = 1 / I = 2 / D = 3），再是 JSON 记录；只看一个游戏时按 EXE 名或 pid 过滤。
+; Level: 0=off, 1=errors (default), 2=info, 3=trace -> <Directory>\dlssg_sm86.log
 Level=1
 Directory=dlssg_sm86\logs
 
-[Runtime]
-; Bundled = the packaged runtime beside this INI, dlssg_sm86\runtime\nvngx_dlssg.dll, with its backend (normal use;
-; no game DLL version matching). External / Pinned are advanced, see docs\INSTALL.md. Auto was removed in 0.4.0
-; (it runs as Bundled). A runtime that cannot be used - the packaged one missing, or a Path that names a wrong file -
-; turns frame generation off with one error in the log; nothing else is loaded in its place. A runtime whose preset
-; layout this build does not know is refused at install, whatever [DLSSG] Preset says.
-; 运行库来源：Bundled = 随包的 310.9.16（正常用这个）；Auto 已在 0.4.0 删除（按 Bundled）。运行库用不了（随包的缺失、Path 指错文件）时帧生成不启用，日志记一条错误，不会改用别的运行库；预设布局本构建不认识的运行库在安装时即被拒绝，不论 [DLSSG] Preset 写什么。
-Mode=Bundled
-
-[SuperResolution]
-; DLSS Super Resolution, RTX 30 / RTX 20 only. Off = not touched (default). M-INT8 / L-INT8 = preset M / L on every
-; quality mode (the game's menu picks the mode), run on this project's INT8 kernels; M-FP16 / L-FP16 = the same preset on
-; NVIDIA's own kernels. On Quality / Balanced / DLAA, M or L is slower than the game's own preset K.
-; 超分（仅 RTX 30 / 20）：Off = 不介入（默认）；M-INT8 / L-INT8 = 所有画质档都用预设 M / L（档位在游戏里选），跑本项目的
-; INT8 内核；M-FP16 / L-FP16 = 同一预设、NVIDIA 自己的内核。画质 / 平衡 / DLAA 档用 M / L 比游戏自己的 K 慢。
-Mode=Off
+; More advanced / [Compatibility] / [Debug] keys (DebugHud, ToggleOfficialKey, MarkerScale, Capture, CaptureSR, FrameTiming, Router, etc.): see docs\INSTALL.md
 </script>
 
 <script>
@@ -624,7 +629,7 @@ function L(v) {
 /* 静态 UI 文案 */
 const T = {
   brandTitle: { zh: 'dlssg_sm86.ini 配置工具', en: 'dlssg_sm86.ini Configurator' },
-  brandSub:   { zh: 'DLSS-G / XeSS-FG · RTX 20 / 30 及以上', en: 'DLSS-G / XeSS-FG · RTX 20 / 30 and newer' },
+  brandSub:   { zh: 'DLSS-G / XeSS-FG / SR / RR · RTX 20 / 30 及以上', en: 'DLSS-G / XeSS-FG / SR / RR · RTX 20 / 30 and newer' },
   btnOpen:    { zh: '📂 打开 INI', en: '📂 Open INI' },
   btnDownload:{ zh: '⬇ 下载', en: '⬇ Download' },
   btnCopy:    { zh: '⧉ 复制', en: '⧉ Copy' },
@@ -637,6 +642,7 @@ const T = {
   lblNoSec:   { zh: '当前引擎不使用本节', en: 'Not used by the current engine' },
   lblCurrent: { zh: '（文件中的当前值）', en: '(current value in file)' },
   lblLines:   { zh: ' 行', en: ' lines' },
+  divAdv:     { zh: '非常用 · 运行库 / 日志 / 调试', en: 'Advanced · Runtime / Logging / Debug' },
   toastLoaded:{ zh: '已载入 ', en: 'Loaded ' },
   toastDown:  { zh: '已下载 ', en: 'Downloaded ' },
   toastCopy:  { zh: '已复制到剪贴板', en: 'Copied to clipboard' },
@@ -644,29 +650,27 @@ const T = {
 };
 
 /* =========================================================================
-   字段定义
+   字段定义（核心功能在前，运行库 / 日志 / 调试等非常用项在后）
    ========================================================================= */
 const SECTIONS = [
   {
     sec: 'General',
     title: { zh: '常规', en: 'General' },
     desc: {
-      zh: '帧生成总开关。代理 DLL 在两种情况下都会把真正的系统 DLL 转发给游戏。',
-      en: 'Master switch for frame generation. Either way, the proxy DLL still forwards the real system DLL to the game.'
+      zh: '帧生成总开关（不影响系统代理转发，也不影响下方的超分与光线重建）。',
+      en: 'Master switch for frame generation (does not affect proxy forwarding, Super Resolution, or Ray Reconstruction).'
     },
     fields: [{
       key: 'Enabled',
       label: { zh: '帧生成开关', en: 'Frame generation' },
       type: 'select', def: '1',
       options: [
-        ['1', { zh: '1 · 开启（使用随包、针对 Ampere 优化的 DLSS-G 运行库插帧）',
-                en: '1 · On (the bundled, Ampere-optimized DLSS-G runtime does the frame generation)' }],
-        ['0', { zh: '0 · 关闭（游戏自带的 DLSS-G 原样加载，RTX 30 上就没有插帧了）',
-                en: '0 · Off (the game’s own DLSS-G loads unchanged — no frame generation on Ampere)' }]
+        ['1', { zh: '1 · 开启（默认）', en: '1 · On (default)' }],
+        ['0', { zh: '0 · 关闭（游戏自带 DLSS-G 原样加载）', en: '0 · Off (game’s own DLSS-G loads unchanged)' }]
       ],
       help: {
-        zh: '<b>1</b> = 启用随包的、为 Ampere 优化的 DLSS-G 运行库来插帧。<br><b>0</b> = 关闭：游戏自带的 DLSS-G 原样加载，也就是 RTX 30 上没有帧生成。无论哪种，代理 DLL 都会把真正的系统 DLL 转发过去。',
-        en: '<b>1</b> = the bundled, Ampere-optimized DLSS-G runtime does the frame generation.<br><b>0</b> = off: the game’s own DLSS-G loads unchanged, which means no frame generation on Ampere. Either way, the proxy DLL still forwards the real system DLL.'
+        zh: '<b>1</b> = 开启帧生成；<b>0</b> = 关闭帧生成（RTX 20 / 30 上不会插帧）。',
+        en: '<b>1</b> = enable frame generation; <b>0</b> = disable frame generation.'
       }
     }]
   },
@@ -674,8 +678,8 @@ const SECTIONS = [
     sec: 'FrameGeneration',
     title: { zh: '帧生成', en: 'Frame Generation' },
     desc: {
-      zh: '两个引擎二选一：DLSS = NVIDIA 模型；XeSS = Intel XeSS-FG model 15（本项目自己的运行器，支持 2X / 3X / 4X）。',
-      en: 'Pick one engine: DLSS = NVIDIA’s model; XeSS = Intel XeSS-FG model 15 (this project’s own runner, 2X / 3X / 4X).'
+      zh: '选择插帧引擎（DLSS / XeSS）与目标倍率。',
+      en: 'Choose the frame-generation engine (DLSS / XeSS) and target multiplier.'
     },
     fields: [
       {
@@ -683,14 +687,12 @@ const SECTIONS = [
         label: { zh: '插帧引擎', en: 'Engine' },
         type: 'select', def: 'DLSS',
         options: [
-          ['DLSS', { zh: 'DLSS · NVIDIA DLSS-G 模型（本项目 SM86/SM75 内核，默认）',
-                     en: 'DLSS · NVIDIA DLSS-G model on this project’s SM86/SM75 kernels (default)' }],
-          ['XeSS', { zh: 'XeSS · Intel XeSS-FG model 15（本项目自己的运行器，2X / 3X / 4X）',
-                     en: 'XeSS · Intel XeSS-FG model 15 (this project’s own runner, 2X / 3X / 4X)' }]
+          ['DLSS', { zh: 'DLSS · NVIDIA DLSS-G（SM86/SM75 内核，默认）', en: 'DLSS · NVIDIA DLSS-G (SM86/SM75 kernels, default)' }],
+          ['XeSS', { zh: 'XeSS · Intel XeSS-FG（2X / 3X / 4X，不退回 DLSS）', en: 'XeSS · Intel XeSS-FG (2X / 3X / 4X, no DLSS fallback)' }]
         ],
         help: {
-          zh: '<b>DLSS</b>（默认）= NVIDIA 的 DLSS-G 模型，跑在本项目的 SM86 / SM75 内核上。<br><b>XeSS</b> = Intel 的 XeSS-FG <b>model 15</b>（MFG-Unlocker 1.6.0 的移植，其 2X 实际是 model 18），用本项目自己的运行器（<code>dlssg_sm86\\xefg\\xefg_kernels.dll</code>），不使用 Intel 的 <code>libxess_fg.dll</code>；支持 <b>2X / 3X / 4X</b>（MaxGeneratedFrames 1–3）。它跑不了的后缓冲格式（RGBA16F）会直接拒绝，<b>不会退回 DLSS</b>。',
-          en: '<b>DLSS</b> (default) = NVIDIA’s DLSS-G model on this project’s SM86 / SM75 kernels.<br><b>XeSS</b> = Intel’s XeSS-FG <b>model 15</b> (ported by MFG-Unlocker 1.6.0; its 2X is model 18), running on this project’s own runner (<code>dlssg_sm86\\xefg\\xefg_kernels.dll</code>); Intel’s <code>libxess_fg.dll</code> is not used. Supports <b>2X / 3X / 4X</b> (MaxGeneratedFrames 1–3). A back buffer it cannot run (RGBA16F) is refused — it <b>never falls back to DLSS</b>.'
+          zh: '<b>DLSS</b>（默认）= NVIDIA DLSS-G，最高 6X。<b>XeSS</b> = Intel XeSS-FG（<code>xefg_kernels.dll</code>，1=model 18，2/3=model 15），最高 4X；遇到不支持的 RGBA16F 后缓冲直接拒绝，不退回 DLSS。',
+          en: '<b>DLSS</b> (default) = NVIDIA DLSS-G, up to 6X. <b>XeSS</b> = Intel XeSS-FG (<code>xefg_kernels.dll</code>, 1=model 18, 2/3=model 15), up to 4X; unsupported RGBA16F back buffers are refused without falling back to DLSS.'
         }
       },
       {
@@ -700,14 +702,13 @@ const SECTIONS = [
         options: [
           ['1', { zh: '1 · 2X', en: '1 · 2X' }],
           ['2', { zh: '2 · 3X', en: '2 · 3X' }],
-          ['3', { zh: '3 · 4X（出厂默认）', en: '3 · 4X (factory default)' }],
-          ['4', { zh: '4 · 5X（仅 Engine=DLSS）', en: '4 · 5X (Engine=DLSS only)' }],
-          ['5', { zh: '5 · 6X（仅 Engine=DLSS，随包运行库 310.9.16 的上限）',
-                  en: '5 · 6X (Engine=DLSS only; the most runtime 310.9.16 supports)' }]
+          ['3', { zh: '3 · 4X（默认）', en: '3 · 4X (default)' }],
+          ['4', { zh: '4 · 5X（仅 DLSS）', en: '4 · 5X (DLSS only)' }],
+          ['5', { zh: '5 · 6X（仅 DLSS，310.9.16 上限）', en: '5 · 6X (DLSS only, 310.9.16 max)' }]
         ],
         help: {
-          zh: '<b>这是要求，不是上限</b>：会原样告诉游戏，驱动 profile 压不低它，游戏自己的菜单仍可选更低。<br>做不到时（超过 5、Engine=XeSS 时超过 3、只能 2X 的旧插件）帧生成不启用，日志会写明原因（<code>max_generated_frames_unsupported</code>）。游戏自带 Streamline 插件是 4X 的，无论如何都停在 4X。',
-          en: '<b>A requirement, not a hint</b>: it is advertised to the game exactly (a driver profile cannot lower it), and the game’s own menu may still pick less.<br>Where it cannot be served (above 5, above 3 under Engine=XeSS, an old 2X-only game plugin) frame generation is not enabled and the log says why (<code>max_generated_frames_unsupported</code>). A game whose own Streamline plugin is 4X stays at 4X either way.'
+          zh: '要求项（非提示）：原样上报给游戏，游戏菜单可选更低。超出引擎或游戏插件上限时会停用插帧并记录 <code>max_generated_frames_unsupported</code>。',
+          en: 'Hard requirement advertised to the game (the game menu may pick less). Exceeding the engine or plugin limit disables FG with <code>max_generated_frames_unsupported</code>.'
         }
       }
     ]
@@ -716,8 +717,8 @@ const SECTIONS = [
     sec: 'DLSSG',
     title: { zh: 'DLSS 专用', en: 'DLSS only' },
     desc: {
-      zh: '只对 Engine=DLSS 生效。旧位置的 [FrameGeneration] Optimized 与 [Compatibility] OptimizedKernels 已不再读取。',
-      en: 'Read only by Engine=DLSS. The old places [FrameGeneration] Optimized and [Compatibility] OptimizedKernels are no longer read.'
+      zh: '仅在 Engine=DLSS 时生效。',
+      en: 'Active only when Engine=DLSS.'
     },
     fields: [
       {
@@ -725,18 +726,14 @@ const SECTIONS = [
         label: { zh: '一致性档位', en: 'Consistency tier' },
         type: 'select', def: '1',
         options: [
-          ['0', { zh: '0 · 原厂内核，不做任何加速（最保守）',
-                  en: '0 · Stock kernels, no acceleration at all (most conservative)' }],
-          ['1', { zh: '1 · 全部逐位一致的加速（默认，画面与官方完全相同）',
-                  en: '1 · Every acceleration that keeps the output bit-identical to the official runtime (default)' }],
-          ['2', { zh: '2 · 档位 1 + 有损图像内核（不再逐位一致）',
-                  en: '2 · Tier 1 plus lossy image kernels (no longer bit-identical)' }],
-          ['3', { zh: '3 · 全部有损加速（画质代价最大，最快）',
-                  en: '3 · Everything lossy that is still faster (biggest image cost, fastest)' }]
+          ['0', { zh: '0 · 原厂数值（最保守，无加速）', en: '0 · Stock numerics (no acceleration)' }],
+          ['1', { zh: '1 · 逐位一致加速（默认，与官方画质完全相同）', en: '1 · Bit-exact acceleration (default, identical to official)' }],
+          ['2', { zh: '2 · 档位 1 + 有损图像内核（更快，PSNR 44–53 dB）', en: '2 · Tier 1 + lossy image kernels (faster, 44–53 dB PSNR)' }],
+          ['3', { zh: '3 · 全部有损加速（最快）', en: '3 · Maximum lossy acceleration (fastest)' }]
         ],
         help: {
-          zh: '允许生成的画面偏离官方运行库多远：数字越大越快、离官方画面越远。<br><b>0</b> = 原厂数值，不做任何加速。<b>1</b>（默认）= 全部保持与官方<b>逐位一致</b>的加速。<b>2</b> = 档位 1 再加有损图像内核，不再逐位一致——真实 4K 抓取上对官方输出 PSNR 44–53 dB（运动越快越低），对着真值并排看与档位 1 看不出差别。<b>3</b> = 全部有损加速。档位 2、3 都不是逐位一致。',
-          en: 'How far the generated image may move from what the official runtime would produce: higher is faster and further from the official output.<br><b>0</b> = stock numerics, no acceleration. <b>1</b> (default) = every acceleration that keeps the output <b>bit-identical</b> to the official runtime. <b>2</b> = tier 1 plus lossy image kernels, no longer bit-identical — 44–53 dB PSNR against the official output on real 4K captures (lowest on the fastest motion); side by side against ground truth, no difference from tier 1 was visible. <b>3</b> = everything lossy that is still faster. Tiers 2 and 3 are not bit-exact.'
+          zh: '数字越大越快：<b>0/1</b> 与官方逐位一致；<b>2/3</b> 启用有损加速，不再逐位一致。',
+          en: 'Higher is faster: <b>0/1</b> are bit-identical to official; <b>2/3</b> add lossy speedups.'
         }
       },
       {
@@ -744,16 +741,13 @@ const SECTIONS = [
         label: { zh: '渲染预设', en: 'Render preset' },
         type: 'select', def: 'A',
         options: [
-          ['A', { zh: 'A · 默认（不做 UI 重组、不开轻量插帧）',
-                  en: 'A · Default (UI recomposition off, FG Lite off)' }],
-          ['B', { zh: 'B · UI 重组（生成的帧里 HUD / UI 更干净）',
-                  en: 'B · UI recomposition (cleaner HUD / UI inside generated frames)' }],
-          ['C', { zh: 'C · 轻量插帧 FG Lite（每帧 GPU 时间约省 32–54%）',
-                  en: 'C · FG Lite (about 32–54 % less GPU time per generated frame)' }]
+          ['A', { zh: 'A · 默认（标准质量，不开 UI 重组与 FG Lite）', en: 'A · Default (standard quality)' }],
+          ['B', { zh: 'B · UI 重组（游戏提供无 HUD 画面与 UI 平面时生效）', en: 'B · UI recomposition (when game supplies HUD-less + UI)' }],
+          ['C', { zh: 'C · 轻量插帧 FG Lite（单帧 GPU 耗时约省 32–54%）', en: 'C · FG Lite (~32–54% less GPU time per generated frame)' }]
         ],
         help: {
-          zh: '<b>这里写什么就跑什么</b>，游戏或驱动配置要别的也不会变。<br><b>A</b>（默认）= 不做 UI 重组、不开轻量插帧。<b>B</b> = UI 重组：只有游戏同时交出无 HUD 画面和 UI 平面时才有效果，多数游戏不交，那时与 A 相同。<b>C</b> = 轻量插帧 FG Lite：更轻的候选混合，每个生成帧 GPU 时间约少 32–54%，画质略低（主要在 HUD 与遮挡边缘），内核仍用本项目的加速版。<br>Auto 已于 2026-10-22 删除（按 A 执行）。',
-          en: '<b>What is written here runs</b>, whatever the game or a driver profile asks for.<br><b>A</b> (default) = UI recomposition off, FG Lite off. <b>B</b> = UI recomposition: only when the game hands DLSS-G both a HUD-less image and a UI plane; most games do not, and then B looks like A. <b>C</b> = FG Lite: lighter candidate blending, about 32–54 % less GPU time per generated frame, slightly lower image quality (mostly on the HUD and at occlusion edges); uses this project’s accelerated kernels like the default.<br>Auto was removed on 2026-10-22 (it runs as A).'
+          zh: '固定执行这里指定的预设，不受游戏或驱动配置覆盖。<b>C</b> 明显更快，HUD 与遮挡边缘画质略低。',
+          en: 'Always runs the selected preset regardless of game/driver requests. <b>C</b> is much faster with slightly lower HUD/occlusion edge quality.'
         }
       }
     ]
@@ -762,8 +756,8 @@ const SECTIONS = [
     sec: 'XeSSFG',
     title: { zh: 'XeSS 专用', en: 'XeSS only' },
     desc: {
-      zh: '只对 Engine=XeSS 生效。模型固定为 Intel model 15（2X 为 model 18）；Model 键已于 2026-10-26 删除，不再读取。',
-      en: 'Read only by Engine=XeSS. The model is fixed to Intel model 15 (its 2X is model 18); the Model key was removed on 2026-10-26 and is no longer read.'
+      zh: '仅在 Engine=XeSS 时生效（模型随 MaxGeneratedFrames 自动选择：1=model 18，2/3=model 15）。',
+      en: 'Active only when Engine=XeSS (model follows MaxGeneratedFrames: 1=model 18, 2/3=model 15).'
     },
     fields: [
       {
@@ -774,12 +768,11 @@ const SECTIONS = [
           ['Coarse', { zh: 'Coarse · 粗（最快）', en: 'Coarse · Coarse (fastest)' }],
           ['Middle', { zh: 'Middle · 中（默认）', en: 'Middle · Middle (default)' }],
           ['Fine', { zh: 'Fine · 细（最慢）', en: 'Fine · Fine (slowest)' }],
-          ['CoarseAt4K', { zh: 'CoarseAt4K · 输出 ≥ 3840×2160 时 Coarse，否则 Middle',
-                           en: 'CoarseAt4K · Coarse when the output is ≥ 3840×2160, else Middle' }]
+          ['CoarseAt4K', { zh: 'CoarseAt4K · ≥4K 用 Coarse，否则 Middle', en: 'CoarseAt4K · Coarse at ≥4K, else Middle' }]
         ],
         help: {
-          zh: '光流分辨率：Coarse / Middle / Fine，<b>越细越慢</b>。<br><b>CoarseAt4K</b> = 输出像素 ≥ 3840×2160 时用 Coarse，否则用 Middle。',
-          en: 'Optical-flow resolution: Coarse / Middle / Fine; <b>finer is slower</b>.<br><b>CoarseAt4K</b> = Coarse when the output has ≥ 3840×2160 pixels, else Middle.'
+          zh: '越细越慢。<b>CoarseAt4K</b> 在输出像素 ≥ 3840×2160 时自动切到 Coarse。',
+          en: 'Finer is slower. <b>CoarseAt4K</b> switches to Coarse at ≥ 3840×2160 total pixels.'
         }
       },
       {
@@ -787,25 +780,113 @@ const SECTIONS = [
         label: { zh: 'UI 合成', en: 'UI composition' },
         type: 'select', def: 'Auto',
         options: [
-          ['Auto', { zh: 'Auto · 与 0 相同：整幅画面含 UI 一起插值（默认）',
-                     en: 'Auto · Same as 0: the whole image, UI included, is interpolated (default)' }],
-          ['1', { zh: '1 · 一律合成（游戏没给 hudless 就报错退出）',
-                  en: '1 · Always composite (a game that supplies none ends with an error)' }],
-          ['0', { zh: '0 · 不合成', en: '0 · Never composite' }]
+          ['Auto', { zh: 'Auto · 同 0：整幅画面含 UI 一起插值（默认）', en: 'Auto · Same as 0: interpolate full frame with UI (default)' }],
+          ['1', { zh: '1 · 严格合成（缺少无 HUD 画面时报错退出）', en: '1 · Strict composite (errors if HUD-less is missing)' }],
+          ['0', { zh: '0 · 不合成', en: '0 · Off' }]
         ],
         help: {
-          zh: '<b>UI 合成</b>：分离 hudless 与 UI，只对 hudless 插值，UI 以原帧率组合到插值后的 hudless 画面上。<br><b>Auto</b>（默认）= 与 <b>0</b> 相同：整幅画面（含 UI）一起插值，游戏给不给无 HUD 画面都一样（2026-11-10 起）。<b>1</b> = 一律使用，游戏没提供时直接报错退出。<b>0</b> = 从不使用。',
-          en: '<b>UI composition</b>: split hudless and UI, interpolate the hudless image only, then composite the UI onto the interpolated hudless picture at the original frame rate.<br><b>Auto</b> (default) = the same as <b>0</b>: the whole image, UI included, is interpolated, whether the game supplies a HUD-less image or not (since 2026-11-10). <b>1</b> = always; a game that supplies none ends with an error. <b>0</b> = never.'
+          zh: '<b>Auto / 0</b>（默认）直接插值完整后缓冲；<b>1</b> 强制仅插值无 HUD 画面再叠加 UI（游戏未提供时会报错退出）。',
+          en: '<b>Auto / 0</b> (default) interpolates the full back buffer; <b>1</b> strictly composites UI over interpolated HUD-less frames.'
+        }
+      }
+    ]
+  },
+  {
+    sec: 'SuperResolution',
+    title: { zh: '超分辨率 (SR)', en: 'Super Resolution (SR)' },
+    desc: {
+      zh: 'DLSS Super Resolution 预设 M / L 加速，仅 RTX 30 / RTX 20 生效（其他显卡自动视为 Off）。',
+      en: 'DLSS Super Resolution Preset M / L acceleration — RTX 30 / RTX 20 only (auto-Off on other GPUs).'
+    },
+    fields: [
+      {
+        key: 'Mode',
+        label: { zh: '超分模式', en: 'SR mode' },
+        type: 'select', def: 'Off',
+        options: [
+          ['Off',       { zh: 'Off · 不介入（默认）', en: 'Off · Untouched (default)' }],
+          ['Auto-PERF', { zh: 'Auto-PERF · 性能档（智能按档位，约 1.57–1.77×，推荐）', en: 'Auto-PERF · Performance tier (smart auto, ~1.57–1.77×, recommended)' }],
+          ['Auto-INT8', { zh: 'Auto-INT8 · 精确档（智能按档位，高保真约 1.2–1.4×）', en: 'Auto-INT8 · Precision tier (smart auto, high-fidelity ~1.2–1.4×)' }],
+          ['M-PERF',    { zh: 'M-PERF · 性能档（全局锁定预设 M，约 1.57–1.70×）', en: 'M-PERF · Performance tier (global Preset M, ~1.57–1.70×)' }],
+          ['L-PERF',    { zh: 'L-PERF · 性能档（全局锁定预设 L，约 1.64–1.77×）', en: 'L-PERF · Performance tier (global Preset L, ~1.64–1.77×)' }],
+          ['M-INT8',    { zh: 'M-INT8 · 精确档（全局锁定预设 M，高保真约 1.3–1.4×）', en: 'M-INT8 · Precision tier (global Preset M, high-fidelity ~1.3–1.4×)' }],
+          ['L-INT8',    { zh: 'L-INT8 · 精确档（全局锁定预设 L，高保真约 1.2–1.35×）', en: 'L-INT8 · Precision tier (global Preset L, high-fidelity ~1.2–1.35×)' }],
+          ['M-FP16',    { zh: 'M-FP16 · 预设 M，NVIDIA 官方 FP16 对照', en: 'M-FP16 · Preset M, official NVIDIA FP16 baseline' }],
+          ['L-FP16',    { zh: 'L-FP16 · 预设 L，NVIDIA 官方 FP16 对照', en: 'L-FP16 · Preset L, official NVIDIA FP16 baseline' }]
+        ],
+        help: {
+          zh: '<b>性能档（Auto-PERF）</b> = 首选：DLAA / 质量 / 平衡保持游戏原生，性能与超级性能档自动启用 RTX 30 2:4 硬件稀疏加速（RTX 20 自动走稠密对等版），兼顾速度与远景清晰。<br><b>精确档（Auto-INT8）</b> = 高保真 INT8，画质几乎与官方无差别。<br><b>M-* / L-*</b> = 全局锁定预设 M 或 L；<b>*-FP16</b> = 官方基线对照。',
+          en: '<b>Performance (Auto-PERF)</b> = recommended: keeps DLAA / Quality / Balanced Native and accelerates Performance & UltraPerformance with RTX 30 2:4 hardware sparsity (100% dense parity on RTX 20).<br><b>Precision (Auto-INT8)</b> = near-lossless INT8.<br><b>M-* / L-*</b> = global preset lock; <b>*-FP16</b> = official FP16 reference.'
+        }
+      }
+    ]
+  },
+  {
+    sec: 'RayReconstruction',
+    title: { zh: '光线重建 (RR)', en: 'Ray Reconstruction (RR)' },
+    desc: {
+      zh: 'DLSS Ray Reconstruction（预设 F）加速，仅 RTX 30 / RTX 20 生效，需 NVIDIA 驱动 ≥ 580。',
+      en: 'DLSS Ray Reconstruction (Preset F) acceleration — RTX 30 / RTX 20 only, requires driver ≥ 580.'
+    },
+    fields: [
+      {
+        key: 'Mode',
+        label: { zh: '光线重建模式', en: 'RR mode' },
+        type: 'select', def: 'Off',
+        options: [
+          ['Off',         { zh: 'Off · 不介入（默认）', en: 'Off · Untouched (default)' }],
+          ['Performance', { zh: 'Performance · 性能档（约 1.41–1.42×，100% 稠密零闪烁零糊，推荐）', en: 'Performance · Performance tier (~1.41–1.42×, 100% dense, zero-flicker, recommended)' }],
+          ['Mixed',       { zh: 'Mixed · 精确档（约 1.34–1.36×，高保真混合 INT8）', en: 'Mixed · Precision tier (~1.34–1.36×, high-fidelity mixed INT8)' }]
+        ],
+        help: {
+          zh: '<b>Off</b>（默认）= 不拦截 <code>nvngx_dlssd.dll</code>，零开销。<br><b>Performance（性能档）</b> = 推荐：100% 稠密零稀疏、零 FFN 通道裁剪高精度架构（优化编码入口与 4 候选 12-tap 八边形后滤波），彻底消除皮肤/高光闪烁与远景毛玻璃糊。<br><b>Mixed（精确档）</b> = 最高画质一致度的高保真混合 INT8。',
+          en: '<b>Off</b> (default) = <code>nvngx_dlssd.dll</code> untouched, zero overhead.<br><b>Performance</b> = recommended: 100% dense zero-sparsity, zero-FFN-pruning pipeline with fused-KVPool prologue and 4-candidate 12-tap octagon DFN — zero skin/specular fireflies and zero distant frosted-glass blur.<br><b>Mixed (Precision)</b> = maximum-fidelity mixed INT8.'
+        }
+      }
+    ]
+  },
+  {
+    sec: 'Runtime',
+    advanced: true,
+    title: { zh: '运行库来源', en: 'Runtime source' },
+    desc: {
+      zh: '非常用项：正常使用保持 Bundled 即可。',
+      en: 'Rarely needed: keep Bundled for normal use.'
+    },
+    fields: [
+      {
+        key: 'Mode',
+        label: { zh: '运行库模式', en: 'Runtime mode' },
+        type: 'select', def: 'Bundled',
+        options: [
+          ['Bundled',  { zh: 'Bundled · 随包 310.9.16（默认）', en: 'Bundled · Packaged 310.9.16 (default)' }],
+          ['External', { zh: 'External · 外部运行库（进阶）', en: 'External · External runtime (advanced)' }],
+          ['Pinned',   { zh: 'Pinned · 固定路径运行库（进阶）', en: 'Pinned · Pinned path (advanced)' }]
+        ],
+        help: {
+          zh: '<b>Bundled</b>（默认）加载 <code>dlssg_sm86\\runtime\\nvngx_dlssg.dll</code>。运行库缺失或校验失败时会关闭帧生成并记一条错误。',
+          en: '<b>Bundled</b> (default) loads <code>dlssg_sm86\\runtime\\nvngx_dlssg.dll</code>. Missing or mismatched files disable FG with an error.'
+        }
+      },
+      {
+        key: 'Path',
+        label: { zh: '运行库路径', en: 'Runtime path' },
+        type: 'text', def: '', omitWhenEmpty: true,
+        visible: () => state['Runtime.Mode'] !== 'Bundled',
+        help: {
+          zh: '仅 External / Pinned 时使用，填写运行库完整路径；留空则不写入。',
+          en: 'Used only with External / Pinned; full path to runtime DLL. Leave empty to omit.'
         }
       }
     ]
   },
   {
     sec: 'Logging',
+    advanced: true,
     title: { zh: '日志', en: 'Logging' },
     desc: {
-      zh: '所有模块、所有进程追加写同一个日志文件，每行先是本地时间、pid、EXE 名和级别字母，再是 JSON 记录。',
-      en: 'Every module of every process appends to one file: local time, pid, EXE name, level letter, then the JSON record.'
+      zh: '排查问题时再调高日志级别；所有模块统一追加写入 Directory\\dlssg_sm86.log。',
+      en: 'Raise level only when troubleshooting; all modules append to Directory\\dlssg_sm86.log.'
     },
     fields: [
       {
@@ -815,12 +896,12 @@ const SECTIONS = [
         options: [
           ['0', { zh: '0 · 关闭', en: '0 · Off' }],
           ['1', { zh: '1 · 仅错误（E，默认）', en: '1 · Errors only (E, default)' }],
-          ['2', { zh: '2 · 配置与能力（I）', en: '2 · Configuration and capability (I)' }],
-          ['3', { zh: '3 · 内核与 Evaluate 追踪（D）', en: '3 · Kernel and Evaluate traces (D)' }]
+          ['2', { zh: '2 · 配置与能力（I）', en: '2 · Config & capability (I)' }],
+          ['3', { zh: '3 · 内核与 Evaluate 追踪（D）', en: '3 · Kernel & Evaluate trace (D)' }]
         ],
         help: {
-          zh: '<b>0</b> = 关闭；<b>1</b>（默认）= 错误；<b>2</b> = 配置与能力；<b>3</b> = 内核与 Evaluate 追踪。<br>级别字母：E = 1、I = 2、D = 3。只看一个游戏时按 EXE 名或 pid 过滤日志即可。',
-          en: '<b>0</b> = off; <b>1</b> (default) = errors; <b>2</b> = configuration and capability; <b>3</b> = kernel and Evaluate traces.<br>Level letters: E = 1, I = 2, D = 3. Filter by EXE name or pid for a single game.'
+          zh: '平时保持 <b>1</b>；反馈问题时改为 <b>2</b>；仅深度排查时开 <b>3</b>。',
+          en: 'Keep <b>1</b> normally; use <b>2</b> for bug reports; <b>3</b> only for deep tracing.'
         }
       },
       {
@@ -828,73 +909,100 @@ const SECTIONS = [
         label: { zh: '日志目录', en: 'Log directory' },
         type: 'text', def: 'dlssg_sm86\\logs',
         help: {
-          zh: '相对渲染 EXE 所在目录。默认 <code>dlssg_sm86\\logs</code>，日志文件名为 <code>dlssg_sm86.log</code>。',
-          en: 'Relative to the rendering EXE’s folder. Default <code>dlssg_sm86\\logs</code>; the log file is <code>dlssg_sm86.log</code>.'
-        }
-      }
-    ]
-  },
-  {
-    sec: 'Runtime',
-    title: { zh: '运行库来源', en: 'Runtime source' },
-    desc: {
-      zh: '正常使用保持 Bundled 即可。',
-      en: 'Keep Bundled for normal use.'
-    },
-    fields: [
-      {
-        key: 'Mode',
-        label: { zh: '运行库来源', en: 'Runtime source' },
-        type: 'select', def: 'Bundled',
-        options: [
-          ['Bundled', { zh: 'Bundled · 随包的 310.9.16（正常用这个）',
-                        en: 'Bundled · The packaged 310.9.16 (normal use)' }],
-          ['External', { zh: 'External · 外部运行库（进阶）', en: 'External · External runtime (advanced)' }],
-          ['Pinned', { zh: 'Pinned · 固定路径运行库（进阶）', en: 'Pinned · Pinned-path runtime (advanced)' }]
-        ],
-        help: {
-          zh: '<b>Bundled</b>（默认）= 随包的 <code>dlssg_sm86\\runtime\\nvngx_dlssg.dll</code> 及其后端，不需要匹配游戏 DLL 版本。<b>External / Pinned</b> 是进阶用法，见 <code>docs\\INSTALL.md</code>。<br>运行库用不了（随包的缺失、Path 指错文件）时帧生成关闭并记一条错误，<b>不会改用别的运行库</b>；预设布局本构建不认识的运行库会在安装时被拒绝，不论 [DLSSG] Preset 写什么。Auto 已于 0.4.0 删除（按 Bundled）。',
-          en: '<b>Bundled</b> (default) = the packaged <code>dlssg_sm86\\runtime\\nvngx_dlssg.dll</code> with its backend; no game DLL version matching needed. <b>External / Pinned</b> are advanced, see <code>docs\\INSTALL.md</code>.<br>A runtime that cannot be used (the packaged one missing, or a Path that names a wrong file) turns frame generation off with one error in the log; <b>nothing else is loaded in its place</b>. A runtime whose preset layout this build does not know is refused at install, whatever [DLSSG] Preset says. Auto was removed in 0.4.0 (it runs as Bundled).'
+          zh: '相对渲染 EXE 所在目录，默认 <code>dlssg_sm86\\logs</code>。',
+          en: 'Relative to the game EXE folder. Default <code>dlssg_sm86\\logs</code>.'
         }
       },
       {
-        key: 'Path',
-        label: { zh: '运行库路径', en: 'Runtime path' },
-        type: 'text', def: '', omitWhenEmpty: true,
-        visible: () => state['Runtime.Mode'] !== 'Bundled',
+        key: 'FrameTiming',
+        label: { zh: '帧耗时统计', en: 'Frame timing log' },
+        type: 'select', def: '0', omitWhenDefault: true,
+        options: [
+          ['0', { zh: '0 · 关闭（默认，不写入 INI）', en: '0 · Off (default, omitted from INI)' }],
+          ['1', { zh: '1 · 开启每秒帧耗时统计日志', en: '1 · Log per-second frame timing stats' }]
+        ],
         help: {
-          zh: '仅当 Mode 为 <b>External / Pinned</b> 时使用，指向要加载的运行库文件（含文件名的完整路径）。留空则不写入该键。',
-          en: 'Used only when Mode is <b>External / Pinned</b>; the full path of the runtime file to load. Leave empty to omit the key.'
+          zh: '可选诊断键：设为 <b>0</b> 时不写入 INI，设为 <b>1</b> 时每秒往日志写入真实帧与生成帧耗时统计。',
+          en: 'Optional diagnostic key: omitted when <b>0</b>; logs per-second real/generated frame timings when <b>1</b>.'
         }
       }
     ]
   },
   {
-    sec: 'SuperResolution',
-    title: { zh: '超分辨率', en: 'Super Resolution' },
+    sec: 'Debug',
+    advanced: true,
+    title: { zh: '调试', en: 'Debug' },
     desc: {
-      zh: 'DLSS Super Resolution，仅 RTX 30 / RTX 20 有效。',
-      en: 'DLSS Super Resolution, RTX 30 / RTX 20 only.'
+      zh: '非常用调试开关：全部保持默认（0）时不会写入 INI。',
+      en: 'Rarely needed debug switches: omitted from the INI while at default (0).'
     },
     fields: [
       {
-        key: 'Mode',
-        label: { zh: '超分预设', en: 'SR preset' },
-        type: 'select', def: 'Off',
+        key: 'DebugHud',
+        label: { zh: '统一调试 HUD（模式 / 耗时 / 帧标记）', en: 'Unified Debug HUD (mode / ms / frame cadence)' },
+        type: 'select', def: '0', omitWhenDefault: true,
         options: [
-          ['Off', { zh: 'Off · 不介入（默认）', en: 'Off · Not touched (default)' }],
-          ['M-INT8', { zh: 'M-INT8 · 全部画质档用预设 M，跑本项目 INT8 内核',
-                       en: 'M-INT8 · Preset M on every quality mode, this project’s INT8 kernels' }],
-          ['L-INT8', { zh: 'L-INT8 · 全部画质档用预设 L，跑本项目 INT8 内核',
-                       en: 'L-INT8 · Preset L on every quality mode, this project’s INT8 kernels' }],
-          ['M-FP16', { zh: 'M-FP16 · 预设 M，跑 NVIDIA 自己的内核',
-                       en: 'M-FP16 · Preset M on NVIDIA’s own kernels' }],
-          ['L-FP16', { zh: 'L-FP16 · 预设 L，跑 NVIDIA 自己的内核',
-                       en: 'L-FP16 · Preset L on NVIDIA’s own kernels' }]
+          ['0', { zh: '0 · 关闭（默认，不写入 INI，零开销）', en: '0 · Off (default, omitted, zero overhead)' }],
+          ['1', { zh: '1 · 开启（SR/RR 模式与 GPU ms + DL/XE 耗时 + [RL][G1].. 帧节奏）', en: '1 · On (SR/RR mode & GPU ms + DL/XE ms + [RL][G1].. cadence)' }]
         ],
         help: {
-          zh: '<b>Off</b>（默认）= 不介入。<br><b>M-INT8 / L-INT8</b> = 所有画质档都用预设 M / L（具体档位仍在游戏里选），跑本项目的 INT8 内核；<b>M-FP16 / L-FP16</b> = 同一预设，但跑 NVIDIA 自己的内核。<br>注意：在 Quality / Balanced / DLAA 档上，M 或 L 比游戏自己用的预设 K <b>更慢</b>。',
-          en: '<b>Off</b> (default) = not touched.<br><b>M-INT8 / L-INT8</b> = preset M / L on every quality mode (the game’s menu still picks the mode), run on this project’s INT8 kernels; <b>M-FP16 / L-FP16</b> = the same preset on NVIDIA’s own kernels.<br>Note: on Quality / Balanced / DLAA, M or L is <b>slower</b> than the game’s own preset K.'
+          zh: '单开关统一控制左上角 HUD：第 1 行显示当前 SR / RR 模式与毫秒，第 2 行固定显示 <code>DL/XE N.NMS</code> 与 <code>[RL] [G1] [G2] [G3]</code> 帧节奏条。',
+          en: 'Single switch for the corner HUD: Row 0 shows active SR / RR mode & GPU ms; Row 1 shows fixed-width <code>DL/XE N.NMS</code> + <code>[RL] [G1] [G2] [G3]</code> frame cadence strip.'
+        }
+      },
+      {
+        key: 'ToggleOfficialKey',
+        label: { zh: '热切官方 FP16 热键', en: 'Live Official FP16 toggle key' },
+        type: 'text', def: '', omitWhenEmpty: true,
+        help: {
+          zh: '游戏内免重启在帧边界实时切换「加速 INT8 ↔ 官方 FP16」（例如 <code>F9</code> / <code>Insert</code>；留空关闭，支持 <code>F1..F24</code>、字母数字或 VK 码）。',
+          en: 'Frame-boundary hot-switch in-game between accelerated INT8 and Official FP16 (e.g. <code>F9</code> / <code>Insert</code>; leave empty for off; supports <code>F1..F24</code>, letters/digits, or VK code).'
+        }
+      },
+      {
+        key: 'MarkerScale',
+        label: { zh: 'HUD 缩放倍率', en: 'HUD scale' },
+        type: 'select', def: '3', omitWhenDefault: true,
+        options: [
+          ['1', { zh: '1 · 极小', en: '1 · Tiny' }],
+          ['2', { zh: '2 · 紧凑', en: '2 · Compact' }],
+          ['3', { zh: '3 · 默认（1.5× 清晰大字，不写入 INI）', en: '3 · Default (1.5x crisp readable, omitted)' }],
+          ['4', { zh: '4 · 放大（高分屏 4K/5K）', en: '4 · Large (high-DPI 4K/5K)' }],
+          ['5', { zh: '5', en: '5' }],
+          ['6', { zh: '6', en: '6' }],
+          ['7', { zh: '7', en: '7' }],
+          ['8', { zh: '8 · 最大', en: '8 · Maximum' }]
+        ],
+        help: {
+          zh: '调整左上角 HUD 与帧节奏条缩放（<code>1–8</code>，默认 <code>3</code>）。',
+          en: 'Corner HUD & cadence strip scale factor (<code>1–8</code>, default <code>3</code>).'
+        }
+      },
+      {
+        key: 'Capture',
+        label: { zh: 'DLSS-G 抓帧数', en: 'DLSS-G capture frames' },
+        type: 'text', def: '0', omitWhenDefault: true,
+        help: {
+          zh: 'DLSS-G 最小可复现离线回放抓帧（<b>0</b> = 关闭，不写入 INI；默认启用 mip-0 裁剪、跨帧去重与无损 <code>.bin.zlib</code> 压缩）。详见 <code>docs\\CAPTURE.md</code>。',
+          en: 'Minimal reproducible DLSS-G offline replay capture count (<b>0</b> = off, omitted; defaults to mip-0 crop, cross-frame dedup & lossless <code>.bin.zlib</code>). See <code>docs\\CAPTURE.md</code>.'
+        }
+      },
+      {
+        key: 'CaptureSR',
+        label: { zh: 'DLSS 超分 (SR) 抓帧数', en: 'DLSS SR capture frames' },
+        type: 'text', def: '0', omitWhenDefault: true,
+        help: {
+          zh: 'DLSS 超分（feature 1）最小可复现抓帧（<b>0</b> = 关闭，不写入 INI；默认仅录输入、子矩形裁剪、跨帧去重与无损 <code>.bin.zlib</code> 压缩）。详见 <code>docs\\CAPTURE_SR.md</code>。',
+          en: 'Minimal reproducible DLSS Super Resolution (feature 1) capture count (<b>0</b> = off, omitted; defaults to inputs-only, subrect crop, dedup & lossless <code>.bin.zlib</code>). See <code>docs\\CAPTURE_SR.md</code>.'
+        }
+      },
+      {
+        key: 'CaptureRR',
+        label: { zh: '光线重建 (RR) 抓帧数', en: 'DLSS RR capture frames' },
+        type: 'text', def: '0', omitWhenDefault: true,
+        help: {
+          zh: 'DLSS 光线重建（feature 13）最小可复现抓帧（<b>0</b> = 关闭，不写入 INI；自动切换为 feature 13 并写入 <code>dlssg_sm86\\capture_rr</code>，默认无损 <code>.bin.zlib</code> 压缩）。',
+          en: 'Minimal reproducible DLSS Ray Reconstruction (feature 13) capture count (<b>0</b> = off, omitted; automatically selects feature 13 and writes to <code>dlssg_sm86\\capture_rr</code> with lossless <code>.bin.zlib</code>).'
         }
       }
     ]
@@ -939,14 +1047,31 @@ function insertKey(lines, sec, key, val) {
     }
   }
   if (header === -1) {
+    // Keep feature sections ahead of [Runtime]/[Logging]/[Debug] when upgrading older INIs
+    if (sec === 'RayReconstruction' || sec === 'SuperResolution') {
+      let before = -1;
+      for (let i = 0; i < lines.length; i++) {
+        const m = lines[i].trim().match(/^\[(Runtime|Logging|Debug)\]$/);
+        if (m) { before = i; break; }
+      }
+      if (before !== -1) {
+        lines.splice(before, 0, '[' + sec + ']', key + '=' + val, '');
+        return;
+      }
+    }
     if (lines.length && lines[lines.length - 1].trim() !== '') lines.push('');
     lines.push('[' + sec + ']', key + '=' + val);
     return;
   }
-  let end = lines.length;
+  let end = lines.length, lastKey = -1;
   for (let i = header + 1; i < lines.length; i++) {
     const t = lines[i].trim();
     if (t.startsWith('[') && t.endsWith(']')) { end = i; break; }
+    if (t && t[0] !== ';' && t[0] !== '#' && lines[i].indexOf('=') >= 0) lastKey = i;
+  }
+  if (lastKey !== -1) {
+    lines.splice(lastKey + 1, 0, key + '=' + val);
+    return;
   }
   let at = end;
   while (at > header + 1 && lines[at - 1].trim() === '') at--;
@@ -982,6 +1107,7 @@ function buildIni() {
         lines[i] = line.slice(0, eq + 1) + ws + val;
       } else {
         if (f.omitWhenEmpty && val === '') continue;
+        if (f.omitWhenDefault && (val === '' || val === f.def)) continue;
         if (f.visible && !f.visible()) continue;
         if (val === f.def) continue;
         adds.push({ sec: s.sec, key: f.key, val });
@@ -1001,10 +1127,18 @@ function buildIni() {
 function render() {
   const root = document.getElementById('controls');
   root.innerHTML = '';
+  let advDividerShown = false;
 
   for (const s of SECTIONS) {
+    if (s.advanced && !advDividerShown) {
+      advDividerShown = true;
+      const div = document.createElement('div');
+      div.className = 'group-divider';
+      div.textContent = L(T.divAdv);
+      root.appendChild(div);
+    }
     const card = document.createElement('section');
-    card.className = 'card glass';
+    card.className = 'card glass' + (s.advanced ? ' advanced-card' : '');
     card.dataset.sec = s.sec;
 
     const head = document.createElement('div');
@@ -1098,6 +1232,10 @@ function updateDynamic() {
 /* =========================================================================
    校验
    ========================================================================= */
+function esc(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
 function updateValidation() {
   const box = document.getElementById('validation');
   const items = [];
@@ -1108,8 +1246,8 @@ function updateValidation() {
 
   if (!Number.isInteger(mgf) || mgf < 1 || mgf > 5) {
     items.push(['err', L({
-      zh: `<b>MaxGeneratedFrames = ${mgfStr || '(空)'}</b> 无效：必须是 1–5 的整数。<br>值写错或越界<b>不会被换成默认值</b>——日志记一条 <code>configuration_invalid</code>，帧生成不启用。`,
-      en: `<b>MaxGeneratedFrames = ${mgfStr || '(empty)'}</b> is invalid: it must be an integer from 1 to 5.<br>An invalid or out-of-range value is <b>never replaced by a default</b> — the log gets one <code>configuration_invalid</code> and frame generation is not enabled.`
+      zh: `<b>MaxGeneratedFrames = ${esc(mgfStr) || '(空)'}</b> 无效：必须是 1–5 的整数。<br>值写错或越界<b>不会被换成默认值</b>——日志记一条 <code>configuration_invalid</code>，帧生成不启用。`,
+      en: `<b>MaxGeneratedFrames = ${esc(mgfStr) || '(empty)'}</b> is invalid: it must be an integer from 1 to 5.<br>An invalid or out-of-range value is <b>never replaced by a default</b> — the log gets one <code>configuration_invalid</code> and frame generation is not enabled.`
     })]);
   } else if (eng === 'XeSS' && mgf > 3) {
     items.push(['err', L({
@@ -1140,14 +1278,64 @@ function updateValidation() {
 
   if (state['General.Enabled'] !== '1') {
     items.push(['info', L({
-      zh: 'Enabled=0：帧生成关闭，RTX 30 / 20 上不会插帧（游戏自带 DLSS-G 原样加载）。',
-      en: 'Enabled=0: frame generation is off — no frame generation on RTX 30 / 20 (the game’s own DLSS-G loads unchanged).'
+      zh: 'Enabled=0：帧生成关闭（不影响超分与光线重建）。',
+      en: 'Enabled=0: frame generation is off (does not affect Super Resolution or Ray Reconstruction).'
     })]);
   }
-  if (state['SuperResolution.Mode'] !== 'Off') {
-    items.push(['info', L({
-      zh: '超分仅对 RTX 30 / 20 生效；在 Quality / Balanced / DLAA 档上，M / L 预设比游戏自己的 K 更慢。',
-      en: 'Super resolution applies to RTX 30 / 20 only; on Quality / Balanced / DLAA, presets M / L are slower than the game’s own K.'
+  const srMode = String(state['SuperResolution.Mode'] ?? 'Off');
+  const srValid = new Set(['off', 'auto-perf', 'auto-int8', 'm-int8', 'l-int8', 'm-perf', 'l-perf', 'm-fp16', 'l-fp16']);
+  if (!srValid.has(srMode.toLowerCase())) {
+    items.push(['err', L({
+      zh: `<b>SuperResolution.Mode = ${esc(srMode)}</b> 无效：仅支持 Off / Auto-PERF / Auto-INT8 / M-PERF / L-PERF / M-INT8 / L-INT8 / M-FP16 / L-FP16。`,
+      en: `<b>SuperResolution.Mode = ${esc(srMode)}</b> is invalid: allowed values are Off, Auto-PERF, Auto-INT8, M-PERF, L-PERF, M-INT8, L-INT8, M-FP16, L-FP16.`
+    })]);
+  } else if (srMode.toLowerCase() !== 'off') {
+    const low = srMode.toLowerCase();
+    const isPerf = low.endsWith('-perf');
+    const isAuto = low.startsWith('auto-');
+    items.push(['info', L(isAuto ? {
+      zh: `超分 <b>${esc(srMode)}</b>（仅 RTX 30 / 20）：启用${isPerf ? '性能档' : '精确档'}（智能按档位：DLAA/质量/平衡保持原生，性能/超级性能自动加速）。`,
+      en: `Super Resolution <b>${esc(srMode)}</b> (RTX 30 / 20 only): ${isPerf ? 'Performance' : 'Precision'} tier (smart auto: keeps DLAA/Quality/Balanced Native, accelerates Performance & UltraPerformance).`
+    } : isPerf ? {
+      zh: `超分 <b>${esc(srMode)}</b>（仅 RTX 30 / 20）：启用性能档并全局固定预设（追求最高画质一致度可选精确档 Auto-INT8 / M-INT8 / L-INT8）。`,
+      en: `Super Resolution <b>${esc(srMode)}</b> (RTX 30 / 20 only): Performance tier with global preset lock (use Auto-INT8 / M-INT8 / L-INT8 for Precision tier).`
+    } : {
+      zh: `超分 <b>${esc(srMode)}</b>（仅 RTX 30 / 20）：全局固定预设 M / L，在质量 / 平衡 / DLAA 档上可能比原生预设 K 更慢（推荐用 Auto-INT8 / Auto-PERF）。`,
+      en: `Super Resolution <b>${esc(srMode)}</b> (RTX 30 / 20 only): pins preset M / L globally; consider Auto-INT8 / Auto-PERF to keep upper tiers Native.`
+    })]);
+  }
+  const rrMode = String(state['RayReconstruction.Mode'] ?? 'Off');
+  const rrValid = new Set(['off', 'mixed', 'performance']);
+  if (!rrValid.has(rrMode.toLowerCase())) {
+    items.push(['err', L({
+      zh: `<b>RayReconstruction.Mode = ${esc(rrMode)}</b> 无效：仅支持 Off / Performance / Mixed。`,
+      en: `<b>RayReconstruction.Mode = ${esc(rrMode)}</b> is invalid: allowed values are Off, Performance, or Mixed.`
+    })]);
+  } else if (rrMode.toLowerCase() !== 'off') {
+    const isPerf = rrMode.toLowerCase() === 'performance';
+    items.push(['info', L(isPerf ? {
+      zh: '光线重建 <b>Performance</b>（仅 RTX 30 / 20，需驱动 ≥ 580）：启用性能档（约 1.41–1.42×，100% 稠密零闪烁，保留远景清晰度与抗鬼影）。',
+      en: 'Ray Reconstruction <b>Performance</b> (RTX 30 / 20 only, driver ≥ 580): Performance tier (~1.41–1.42×, 100% dense zero-flicker, crisp distant detail & anti-ghosting).'
+    } : {
+      zh: '光线重建 <b>Mixed</b>（仅 RTX 30 / 20，需驱动 ≥ 580）：启用精确档（高保真混合 INT8，画质几乎无损）。',
+      en: 'Ray Reconstruction <b>Mixed</b> (RTX 30 / 20 only, driver ≥ 580): Precision tier (high-fidelity mixed INT8).'
+    })]);
+  }
+  for (const dk of ['Debug.Capture', 'Debug.CaptureSR', 'Debug.CaptureRR']) {
+    const raw = String(state[dk] ?? '0').trim();
+    if (raw !== '' && !/^\d+$/.test(raw)) {
+      items.push(['err', L({
+        zh: `<b>${dk} = ${esc(raw)}</b> 无效：必须是非负整数（0 为关闭）。`,
+        en: `<b>${dk} = ${esc(raw)}</b> is invalid: must be a non-negative integer (0 = off).`
+      })]);
+    }
+  }
+  const cSr = parseInt(state['Debug.CaptureSR'] || '0', 10) || 0;
+  const cRr = parseInt(state['Debug.CaptureRR'] || '0', 10) || 0;
+  if (cSr > 0 && cRr > 0) {
+    items.push(['warn', L({
+      zh: '同时设置了 <code>CaptureSR</code> 与 <code>CaptureRR</code>：二者共用会话，<code>CaptureSR</code> 优先。建议一次只开启其中一个。',
+      en: 'Both <code>CaptureSR</code> and <code>CaptureRR</code> are set: they share one session and <code>CaptureSR</code> takes precedence. Enable only one at a time.'
     })]);
   }
   if (state['Logging.Level'] === '3') {

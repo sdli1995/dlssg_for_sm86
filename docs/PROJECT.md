@@ -11,17 +11,18 @@ Windows x64 / D3D12 上让 DLSS 帧生成（DLSS-G）在 RTX 30（SM86）与 RTX
 | `version.dll` | 代理（只有加载器）：根目录唯一的钩子 DLL，用户只放这一个 |
 | `alternatives/{winmm,dbghelp,dinput8,dxgi,d3d12}.dll` | 备用代理：游戏不加载 `version.dll` 时按 winmm → dbghelp → dinput8 → dxgi / d3d12 的顺序一次换一个（dxgi / d3d12 在渲染热路径上、加载顺序敏感，最后才用、不要同时放），见 `alternatives/README.md` |
 | `dlssg_sm86.ini` | 用户配置（出厂键见 [`INSTALL.md`](INSTALL.md)） |
-| `dlssg_sm86/backend/sm86_backend.dll` | 后端：NGX 钩子与分发、内核路由与融合、超分路线、抓取与诊断；不含任何内核镜像 |
+| `dlssg_sm86/backend/sm86_backend.dll` | 后端：NGX 钩子与分发、内核路由与融合、超分 / 光线重建路线、抓取与诊断；不含任何内核镜像 |
 | `dlssg_sm86/kernels/fg_kernels.dll` | 帧生成内核包：全部内核镜像（SM86 / SM75 两族）与清单，必需 |
 | `dlssg_sm86/runtime/nvngx_dlssg.dll` | NVIDIA DLSS-G 运行库 310.9.16.0，原样（310.9 模型的包是 310.9.1.0） |
 | `dlssg_sm86/sr/nvngx_dlss.dll`、`dlssg_sm86/sr/sr_kernels.dll` | 超分 snippet 310.9.16.0（原样）与 RTX 30 / 20 的 INT8 内核包，成对，只在 `[SuperResolution] Mode` 不是 `Off` 时用到 |
+| `dlssg_sm86/rr/nvngx_dlssd.dll`、`dlssg_sm86/rr/index.json`、`dlssg_sm86/rr/set_sm_86/`、`dlssg_sm86/rr/set_sm_75/` | 光线重建 snippet 310.9.0.0（原样）与 RTX 30 / 20 的混合 INT8 内核集（目录包），只在 `[RayReconstruction] Mode=Mixed` 时用到（`docs/RR.md`） |
 | `dlssg_sm86/xefg/xefg_kernels.dll` | XeSS-FG 模型包（`Engine=XeSS` 用） |
 | `manifest.json` / `validation.json` | 每个文件的大小与 SHA-256、构建检查结果 / GPU 验证状态 |
 | `README.md`、`README.en.md`、`MANUAL.html`、`MANUAL.en.html`、`LICENSE.md`、`THIRD_PARTY_NOTICES.txt`、`docs/` | 说明、安装手册、许可与第三方声明 |
 
 ## 源码仓库
 
-C++ 源码以 MIT 许可发布（`LICENSE.md`）。仓库里没有任何 NVIDIA 文件，也没有内核：NVIDIA 运行库、超分的 snippet、帧生成内核包与超分的内核集都只以二进制随发布包提供，生成内核的工具链不公开。
+C++ 源码以 MIT 许可发布（`LICENSE.md`）。仓库里没有任何 NVIDIA 文件，也没有内核：NVIDIA 运行库、超分与光线重建的 snippet、帧生成内核包与超分 / 光线重建的内核集都只以二进制随发布包提供，生成内核的工具链不公开。
 
 ```text
 dlssg/
@@ -31,9 +32,9 @@ dlssg/
   config/                   出厂 INI
   src/                      按编进哪个二进制分目录
     proxy/                  代理：导出转发、DLSS-G 加载拦截、INI、运行库选择；generated/<name>/ 是生成的导出表
-    common/                 代理与后端共用的头（加载器与后端的 ABI、档位、超分选项与设备闸）
+    common/                 代理与后端共用的头（加载器与后端的 ABI、档位、超分 / 光线重建选项与设备闸）
     backend/                后端：ngx/（NGX 核心钩子与分发）、diag/（抓取、探针、帧标记）、fg/（内核路由）、
-                            runtimes/310_9_x/（运行库 profile 与钩子）、snippet/（超分路线）
+                            runtimes/310_9_x/（运行库 profile 与钩子）、snippet/（超分 / 光线重建路线）
     pack/                   内核包与内核集的读取器
   third_party/              Detours、JSON for Modern C++、d3dx12.h（MIT）
   tests/
@@ -45,7 +46,7 @@ dlssg/
     analysis/               日志归一化与比较、对外表面快照、运行库 profile 推导、RTX 20 日志分诊
     game/                   dlssg_diag.ps1（给测试者的一键诊断）与开发用的部署 / 监视脚本
     perf/                   GPU 驱动脚本：check_scene、run_bench、replay_check、group_bench 等
-  docs/                     安装、架构、兼容性账本、内核包格式、抓取、超分、光线重建（2026-10-09 删除，只剩说明）、验证记录
+  docs/                     安装、架构、兼容性账本、内核包格式、抓取、超分、光线重建（2026-10-09 删除，2026-11-11 恢复）、验证记录
   out/                      构建树（不入库）
   dist/                     安装树与发布包（不入库）
 ```

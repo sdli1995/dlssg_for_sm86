@@ -18,7 +18,8 @@
     sr\sr_kernels.dll            超分内核包：RTX 30 / 20 的 INT8 内核集（四套），只有资源、没有代码；缺了它超分开关不生效（日志 sr_gate 写明找的是这个文件）
     xefg\xefg_kernels.dll        XeSS-FG 模型包（Engine=XeSS 用）：程序、权重与 CUDA 镜像；缺了它 Engine=XeSS 拒绝帧生成（xefg_unavailable）
                                  （老版本的 sr\ 里还有 index.json 与 set_* 目录，新版不再读它们，可以删）
-                                 （老版本还有 rr\，是 2026-10-09 删除的光线重建路线的；留着的话不会被读取，可以删）
+    rr\nvngx_dlssd.dll           光线重建 snippet（DLSS-D 310.9.0.0，研究版的 [RayReconstruction]），开关关着时完全不碰
+    rr\index.json、rr\set_sm_*\  光线重建的混合 INT8 内核集（RTX 30 的 set_sm_86、RTX 20 的 set_sm_75）与它们的闸门摘要
     logs\                        日志
 ```
 
@@ -36,8 +37,8 @@
 
 | 模型 | 产物 | 随包运行库 | 最大生成帧 | 备注 |
 |---|---|---|---|---|
-| **310.9.16**（默认） | `dlssg-release-0.4.2-x64.zip` | `nvngx_dlssg.dll` 310.9.16.0 | 5（6×） | 2026-10-14 起的默认。71 个内核里 68 个与 310.9.1 逐字节相同；`Kernel_BlendCandidatesFused`、`Kernel_DownsampleRGBAndEstimateUIFused` 有改动、`Kernel_BlendCandidatesFGLite` 是新的（三个都从运行库自己的 sm_120 PTX 重定向到 sm_86 / sm_75）。默认预设下与 310.9.1 **逐位相同**（合成场景 56/56、两份真实抓取各 105/105 个平面）。多一个**预设 C（FG Lite）**，见下面 `Preset` 一节。变体行 34 + 3 个图像补丁（P7 按 310.9.16 的 `Kernel_BlendCandidatesFused` 重新推导，另两个与 310.9.1 共用）；`CatmullRomWarp` 的行挂在 310.9.1 的旧内核上，这个模型的内核包里没有（写了就拒绝帧生成，见下面「开了做不到就拒绝」）。`Router=SM75` 可用（3070 前向 JIT 已验证；新三个内核在真 Turing 上还没跑过） |
-| **310.9**（备选） | `dlssg-release-0.4.2-x64-310.9.zip` | `nvngx_dlssg.dll` 310.9.1.0 | 5（6×） | 原生 6×；优化内核、跨内核合并与图像内核补丁均可用（37 个变体行：34 个网络变体 + 3 个按 310.9.1 RVA 重新推导的图像补丁）。`Router=SM75`（RTX 20）可用（3070 前向 JIT 与真 Turing（RTX 2080 Ti）都已验证） |
+| **310.9.16**（默认） | `dlssg-release-0.4.0-x64.zip` | `nvngx_dlssg.dll` 310.9.16.0 | 5（6×） | 2026-10-14 起的默认。71 个内核里 68 个与 310.9.1 逐字节相同；`Kernel_BlendCandidatesFused`、`Kernel_DownsampleRGBAndEstimateUIFused` 有改动、`Kernel_BlendCandidatesFGLite` 是新的（三个都从运行库自己的 sm_120 PTX 重定向到 sm_86 / sm_75）。默认预设下与 310.9.1 **逐位相同**（合成场景 56/56、两份真实抓取各 105/105 个平面）。多一个**预设 C（FG Lite）**，见下面 `Preset` 一节。变体行 34 + 3 个图像补丁（P7 按 310.9.16 的 `Kernel_BlendCandidatesFused` 重新推导，另两个与 310.9.1 共用）；`CatmullRomWarp` 的行挂在 310.9.1 的旧内核上，这个模型的内核包里没有（写了就拒绝帧生成，见下面「开了做不到就拒绝」）。`Router=SM75` 可用（3070 前向 JIT 已验证；新三个内核在真 Turing 上还没跑过） |
+| **310.9**（备选） | `dlssg-release-0.4.0-x64-310.9.zip` | `nvngx_dlssg.dll` 310.9.1.0 | 5（6×） | 原生 6×；优化内核、跨内核合并与图像内核补丁均可用（37 个变体行：34 个网络变体 + 3 个按 310.9.1 RVA 重新推导的图像补丁）。`Router=SM75`（RTX 20）可用（3070 前向 JIT 与真 Turing（RTX 2080 Ti）都已验证） |
 
 构建方式：`powershell -File build.ps1`（默认 `-RuntimeModel 310.9.16`，产物在 `out\build-310.9.16`、`dist\Release-310.9.16`；`-RuntimeModel 310.9` 构建备选）。运行库是 NVIDIA 的材料，不随源码分发，
 用 `-Runtime310916 <路径>` / `-Runtime3109 <路径>`（直接配置 CMake 时是 `-DDLSSG_RUNTIME_310916=<路径>` / `-DDLSSG_RUNTIME_3109=<路径>`）交给构建。
@@ -123,18 +124,21 @@ Mode=Off
 与 `[Compatibility]` 的内核类键（`KernelImage`、`Router`、`DisableFusions`、`ImagePatches`、`ImageApprox`）
 **只对 DLSS 引擎生效**；`[Compatibility]` 的
 进程类键（`SpoofArchToGame`、`SpoofArchValue`、`ForceSM86Route`、`SimulateAmpere`）两个引擎都需要。`Engine=XeSS` 用本项目
-自己的运行器（CUDA 内核，经 NVAPI 录在游戏的命令列表上；2026-10-22 起只有这一种，`[XeSSFG] Runner` 删除）跑 Intel XeSS-FG 模型（model 15，到 4X，出厂的 `MaxGeneratedFrames=3` 直接可用；2X 是 model 18 的图，见下），着色器与权重在 `dlssg_sm86\xefg\xefg_kernels.dll`；不带、也不加载 Intel 的
+自己的运行器（CUDA 内核，经 NVAPI 录在游戏的命令列表上；2026-10-22 起只有这一种，`[XeSSFG] Runner` 删除）跑 Intel XeSS-FG 模型（每次只用一个，由 `MaxGeneratedFrames` 决定：`1` 是 model 18、只有 2X；出厂的 `3` 与 `2` 是 model 15，2X–4X 都用它，见下），着色器与权重在 `dlssg_sm86\xefg\xefg_kernels.dll`；不带、也不加载 Intel 的
 `libxess_fg.dll`。CreateFeature 仍由 NVIDIA 运行库完成，帧节奏与呈现仍归 Streamline，只换 Evaluate。XeSS 跑不了时**不改跑 DLSS**
 （`docs/COMPAT.md` C94）：`xefg_kernels.dll` 缺失或损坏（含其中的 CUDA 镜像）在安装时记一条错误级 `xefg_unavailable`，帧生成被拒绝（插帧关）；CreateFeature 时就能判定的——游戏声明的后缓冲格式不是 R8G8B8A8 / B8G8R8A8 /
 R10G10B10A2（如 HDR 常用的 RGBA16F）、CUDA 对象建不出来——记一条错误级 `xefg_feature_refused`，该特性被拒绝（插帧关；`remedy` 只在原因有补救时才写：声明的格式不对 → 换格式或 `Engine=DLSS`；D3D12 设备在 XeSS-FG 创建之前已被移除（`hresult` 为 `0x887a0005` / `0x887a0006` / `0x887a0007`，另记 `device_removed_reason`）→ 写明这不是配置问题；其它失败只写 `call` 与 `hresult`，C107）；
 特性建成之后才出现的（缺输入、跑不了的格式或矩形、对象 / 录制 / 启动失败）记一条错误级 `xefg_kernel_fatal` 写明原因，进程以
 `0xE0D55001` 结束（C93 的同一个码）。`MaxGeneratedFrames` 是要求而不是上限（见下表）：`Engine=XeSS` 时写了 4 以上，
 加载器记一条 Level 1 的 `max_generated_frames_unsupported{engine:"xess"}`，帧生成不启用（与 `Enabled=0` 相同），不再钳到 2X（`0` = 按游戏自己的帧数，也接受）。
-HUD-less 画面按 `[XeSSFG] UseHudless`：出厂 `Auto` = 与 `0` 相同（2026-11-10 起，C139）：后缓冲作为网络输入，整幅画面（含 UI）
-一起插值，游戏给不给 HUD-less 画面都一样，因此不会再出现 `xefg_hudless_unused`；`1` = 严格要求，哪一帧没有 HUD-less 画面、
-或它 / UI 平面与后缓冲尺寸不同，就是 `xefg_kernel_fatal{kind:"hudless"}`，进程以 `0xE0D55001` 结束（C94）；`0` = 从不用（与 `Auto` 相同）。
+HUD-less 画面按 `[XeSSFG] UseHudless`：出厂 `Auto` = 与 `0` 相同（2026-11-10 起，C139）：后缓冲作为网络输入，整幅画面（含 UI）一起插值，游戏给不给 HUD-less 画面都一样，因此不会再出现 `xefg_hudless_unused`；`1` = 严格要求，这一帧
+按 `0` 的输入跑（第一次记一条 Level 2 的 `xefg_hudless_unused`，`xefg_summary.hudless_unused` 计帧数）；`1` = 严格要求，哪一帧
+没有 HUD-less 画面、或它 / UI 平面与后缓冲尺寸不同，就是 `xefg_kernel_fatal{kind:"hudless"}`，进程以 `0xE0D55001` 结束（C94）；
+`0` = 从不用。
 
-**模型（2026-10-20 到 10-26 是 `[XeSSFG] Model` 键，C100 / C105；2026-10-26 起只有一个模型、键删除，C111）**：XeSS-FG 跑的是 MFG-Unlocker 1.6.0（dashdogy，MIT）移植的 Intel model 15（多帧模型），上限 3（`MaxGeneratedFrames` 1–3，4X）；旧 INI 里留下的 `Model` 不读（C113）。**2X 仍是 model 18**——提供者本身就是这样：它只在多于一张生成帧时把 2X 模型换成移植的模型。3X / 4X 走 model 15 自己的多帧路径：每个真实帧跑一次光流（D01–D28），每个序号 i 在 t = i / (N + 1) 跑一次合成（D29–D44）；它多读上一帧的深度（开 HUD-less 时还有上一帧的后缓冲），历史是它自己的两组槽，2X 帧也照样更新：深度（开 HUD-less 时还有后缓冲）照拷，网络源直接读 model 18 自己的历史（只读；下一个多帧真实帧先核对它正是那一帧，不符就 reset），所以 2X 只多一到两次拷贝（RTX 3070 离线 2X 比原来的 `Model=18` 慢 4–5 %，5070 游戏内 +1.7 %，输出逐位相同）。倍率在游戏里切换时：2X → 3X / 4X 接着历史，3X / 4X 之后的第一个 2X 帧是一次 reset（model 18 的历史没见过那一帧）。与 model 18 共用的着色器（D01、部分主干层、整个解码与合成）跑 model 18 的 CUDA 内核，移植版自己的主干层、D02、D28、D30 跑它自己的内核，D31 与几个小派发（D03、D13–D17、D27、D29）在同一条命令列表上跑 DXIL（量过：DXIL 更快；D31 的翻译在离线 31 组里 30 组逐位一致，但慢 1.8–1.9 倍），D01 复用上一真实帧的亮度金字塔（model 18 的做法）。model 15 的程序、权重与 CUDA 镜像**随包**，在同一个 `dlssg_sm86\xefg\xefg_kernels.dll` 里（2026-10-21 起，资源 `MANIFEST15`；此前是不随包的 `xefg_m15.dll`）：缺失 / 不符 = 安装时 `xefg_unavailable`（`reason` 以 `model15_` 开头），帧生成被拒，不会改跑 model 18 或 DLSS。开销（RTX 3070，离线完整路线回放，`Middle`、DIRECT，每个真实帧连同生成帧的 GPU 毫秒）：4X 1440p 4.5–5.0（DLSS 默认 5.3–5.4），4K 10.3–10.8（DLSS 默认 7.9–8.5）；离线 GPU 时间不等于游戏帧率。游戏给的是带抖动的运动矢量（`DLSSG.MvecJittered=1`）时，提供者在 3X / 4X 拒绝这个配置（没有对应程序）；本引擎把 model 18 处理这个标志的那一项（候选位置的两个扭曲方向都加 (jp − jc)·(1 − t)，jc / jp 是本帧 / 上一帧的抖动）移植到 model 15 的 D31，在各序号自己的 t 上跑：这时 D31 改跑带这一项的 CUDA 内核，每个生成帧 1440p 约 +0.08 ms、4K 约 +0.17 ms，R10G10B10A2 后缓冲不变慢（RTX 3070 离线），其余不变；不带抖动时输出与之前逐字节相同（C134）。RTX 3070 离线：完整 NGX 路径对提供者（`libxess_fg.dll` 1.3.1.78 + 移植，离线运行）每个序号逐字节相同。许可：其中 46 个程序由 Intel 的 XeSS SDK 程序改来，归 Intel XeSS SDK 条款（见 `THIRD_PARTY_NOTICES.txt`）。
+**模型（2026-10-20 到 10-26 是 `[XeSSFG] Model` 键，C100 / C105；10-26 起键删除，C111；10-29 起由 `MaxGeneratedFrames` 决定，每次只用一个，C138）**：`MaxGeneratedFrames=1` 跑 Intel model 18（只有 2X）；`2`、`3`（出厂）以及 `0`（按游戏自己的帧数，可能大于 1）跑 MFG-Unlocker 1.6.0（dashdogy，MIT）移植的 Intel model 15（多帧模型），**2X 也用它**（一张生成帧，t = 1/2；提供者自己在 2X 用 model 18，本引擎不这样）。一个进程只建所选模型的 PSO、CUDA 内核、权重与中间资源，另一个模型从不创建；游戏里切倍率不建任何东西、也不 reset。安装时一条 `xefg_model{model,max_generated_frames,reason}` 写明选了哪个、为什么。`MaxGeneratedFrames=1` 而游戏送来 `MultiFrameCount` > 1（运行库按 1 答给游戏，正常不会发生）是 `xefg_kernel_fatal`。上限 3（4X）；旧 INI 里留下的 `Model` 不读（C113）。2X 的开销（RTX 3070，完整 NGX 路径离线回放，每个真实帧的 GPU ms，DIRECT）：model 15 比 model 18 多 11–14 %（1440p 1.81 → 2.03 / 2.01 → 2.22，4K 3.92 → 4.47 / 4.22 → 4.70），比改动前的 2X（model 18 加 model 15 的历史拷贝）多 6–9 %；`MaxGeneratedFrames=1` 比改动前的 2X 快 4–5 %。两个模型 2X 画面的差别没有数字结论，按眼睛看（C138）。model 15 的路径：每个真实帧跑一次光流（D01–D28），每个序号 i 在 t = i / (N + 1) 跑一次合成（D29–D44）；它多读上一帧的深度（开 HUD-less 时还有上一帧的后缓冲），历史是它自己的两组槽。与 model 18 共用的着色器（D01、部分主干层、整个解码与合成）跑 model 18 的 CUDA 内核，移植版自己的主干层、D02、D28、D30 跑它自己的内核，D31 与几个小派发（D03、D13–D17、D27、D29）在同一条命令列表上跑 DXIL（量过：DXIL 更快；D31 的翻译在离线 31 组里 30 组逐位一致，但慢 1.8–1.9 倍），D01 复用上一真实帧的亮度金字塔（model 18 的做法）。model 15 的程序、权重与 CUDA 镜像**随包**，在同一个 `dlssg_sm86\xefg\xefg_kernels.dll` 里（2026-10-21 起，资源 `MANIFEST15`；此前是不随包的 `xefg_m15.dll`）：缺失 / 不符 = 安装时 `xefg_unavailable`（`reason` 以 `model15_` 开头），帧生成被拒，不会改跑 model 18 或 DLSS。开销（RTX 3070，离线完整路线回放，`Middle`、DIRECT，每个真实帧连同生成帧的 GPU 毫秒）：4X 1440p 4.5–5.0（DLSS 默认 5.3–5.4），4K 10.3–10.8（DLSS 默认 7.9–8.5）；离线 GPU 时间不等于游戏帧率。游戏给的是带抖动的运动矢量（`DLSSG.MvecJittered=1`）时，提供者在 3X / 4X 拒绝这个配置（没有对应程序）；本引擎把 model 18 处理这个标志的那一项（候选位置的两个扭曲方向都加 (jp − jc)·(1 − t)，jc / jp 是本帧 / 上一帧的抖动）移植到 model 15 的 D31，在各序号自己的 t 上跑：这时 D31 改跑带这一项的 CUDA 内核，每个生成帧 1440p 约 +0.08 ms、4K 约 +0.17 ms，R10G10B10A2 后缓冲不变慢（RTX 3070 离线），其余不变；不带抖动时输出与之前逐字节相同（C134）。RTX 3070 离线：完整 NGX 路径对提供者（`libxess_fg.dll` 1.3.1.78 + 移植，离线运行）每个序号逐字节相同。许可：其中 46 个程序由 Intel 的 XeSS SDK 程序改来，归 Intel XeSS SDK 条款（见 `THIRD_PARTY_NOTICES.txt`）。
+
+**XeSS-FG 在什么时候建东西（2026-10-29，`docs/COMPAT.md` C137、C138）**：所选模型（见上）的 PSO、CUDA 内核与权重上传都在插帧 CreateFeature（开插帧 / 进游戏）时建好，只给走 DXIL 的着色器建 PSO（3070 上 model 18 9 个、model 15 20 个）；驱动着色器缓存冷时（新游戏、新驱动）CreateFeature 约 1.3 s（model 15）/ 0.4 s（model 18），之前两个模型一起建约 1.6 s；热时 0.18 / 0.17 s（之前 0.25 s）（3070 实测，完整 NGX 路径）。中间资源（显存）在第一次 Evaluate 建，那一帧 4K 约 25–30 ms，一次性；改分辨率时重建。XeSS 占的显存（权重 + 中间资源 + 历史，3070 实测，`xefg_summary.video_memory`）：model 18 1440p 231 MiB / 4K 514 MiB，model 15 298 / 675 MiB；改动前 2X 是 308 / 681 MiB，在 2X 与 3X / 4X 之间切过倍率之后是 528 / 1189 MiB（两个模型的中间资源同时在）。日志：`xefg_intermediates` 每次建中间资源一条，`xefg_cuda.dxil_psos` 是建了几个 PSO。
 
 **RTX 50 上的内核与路线（2026-10-28，`docs/COMPAT.md` C132、C133）**：XeSS-FG 的大部分 dispatch 跑本项目的 CUDA 内核，少数跑着色器自己的 DXIL（包里的路线表，按 3070 实测定）。RTX 40 / 50 没有本项目的 cubin，跑包里共用的 PTX（驱动编译）；这份 PTX 是 compute_75，只有 Turing 的 INT8 张量核心指令形状，Blackwell 把每条当作一半空着的 m16n8k16 来跑，INT8 张量核心内核在那里只有一半速度。所以在 Blackwell（SM ≥ 10.0）上，26 个 INT8 张量核心内核改用包里专为它准备的一份镜像（`<内核>.bw`：compute_86 PTX，3×3 卷积相邻两个抽头合成一条 m16n8k32），其余内核照旧用共用的 PTX；D25 与 model 15 的 D02、D30 在那里跑 DXIL（比 CUDA 快）。两条路线、两份镜像的输出逐字节相同，只影响速度：RTX 5070 合成场景 3440×1440，与此前（C132：共用 PTX，D26、D31、D33..D38 跑 DXIL）同一进程交替比较，4X 每个真实帧的插帧 GPU 时间 5.68 → 4.31 ms，2X 每张生成帧 2.77 → 1.89 ms；赛博朋克 2077 3440×1440 游戏内（与 C132 那时的数字比）4X 每个真实帧 5.81 → 4.68 ms、真实帧率 48.5 → 52.0 fps，2X 2.43 → 1.69 ms。日志 `xefg_cuda.blackwell_images` 是这个模型从 `.bw` 镜像建的内核数（RTX 50 上 2X 模型 21、多帧模型 26，其它显卡 0），`route_profile` 在 RTX 50 上是 `blackwell`、其它显卡是 `pack`。RTX 40 照旧跑共用的 PTX，RTX 20 / 30 照旧跑 cubin，都不变。
 
@@ -160,14 +164,14 @@ HUD-less 画面按 `[XeSSFG] UseHudless`：出厂 `Auto` = 与 `0` 相同（2026
 | `Enabled` | `[General]` | `1` | `1` 启用 DLSSG 重定向、适配和帧生成；`0` 关闭：游戏原样加载它自己的 DLSSG（在 Ampere 上就意味着没有帧生成）。代理仍转发系统 DLL 的原有导出。 |
 | `Engine` | `[FrameGeneration]` | `DLSS` | 插帧引擎：`DLSS` = NVIDIA DLSS-G 模型（本项目的 SM86 / SM75 内核）；`XeSS` = Intel XeSS-FG 模型（本项目自己的运行器，model 15，2×–4×，见上）。写 `XeSS` 时 `configuration` 记录多一个 `engine{requested,effective,xessfg}` 字段（写 `DLSS` 或不写时没有），加载器记 `xefg_requested`，后端记 `xefg_engine` / `xefg_context` / `xefg_summary`（或 `xefg_unavailable` / `xefg_feature_refused` / `xefg_kernel_fatal`）。拼错是 `configuration_invalid`，帧生成不启用。 |
 | `Optimized` | `[DLSSG]` | `1` | 一致性档位 `0`–`3`，见上表（出厂 `1`；2026-10-04 到 10-21 出厂是 `2`，写着 `Optimized=2` 的旧 INI 照旧是档位 2）。不写时是档位 0。**旧位置** `[FrameGeneration] Optimized`（2026-10-14 之前）与更早的 `[Compatibility] OptimizedKernels` 2026-10-22 起不再读取：与 `[DLSSG] Optimized` 同写、或写的是 `0`（新键不写时本来就是档位 0）时各记一条 `configuration_warning`（`(no effect)`）；单独写了别的值是 `configuration_invalid`（`allowed` 指向 `[DLSSG] Optimized`），帧生成不启用，不会悄悄按档位 0 跑。**值写错或超范围（如 `7`）是 `configuration_invalid`，帧生成不启用**（以前回退到档位 2）。只对 `Engine=DLSS` 生效。 |
-| `MaxGeneratedFrames` | `[FrameGeneration]` | `3` | 每个真实帧生成几帧，`0`–`5`：`5`=6×，`3`=4×，`2`=3×，`1`=2×，`0`=保留运行库与游戏自己的帧数。**这是要求、不是上限，优先级最高**（2026-10-19）：运行库答给游戏的 `DLSSG.MultiFrameCountMax` 就是这个数，游戏菜单仍可以选更低的倍率；驱动 profile 里的帧数限制（私有键 `0x104C9A99`）压不低它——后端钩住运行库的 DRS 读取、去掉这个键（`mfg_drs_override`，这个键真的被设过时是 Level 1）；钩点未知的运行库构建（310.9.0）上，profile 的限制低于它时帧生成被拒绝（`max_generated_frames_unsupported{reason:"driver_profile_limit"}`）。做不到时一律报错、不降：`5` 以上是 `configuration_invalid`；`Engine=XeSS` 时 `4` 以上记 `max_generated_frames_unsupported{engine:"xess"}`，帧生成不启用；RTX 40 跑运行库自己的内核（现在只有 `KernelImage=Original`）时 `2` 以上记 `max_generated_frames_unsupported{reason:"runtime_kernels"}`，帧生成被拒绝；游戏自带代 A 运行库（≤ 3.8.x、旧 Streamline 插件只驱动 2×）时不论写几帧生成都不启用（见“游戏自带的运行库是哪一代”）。出厂值是 `3`（4×）：自带 Dynamic MFG 的游戏默认会直接跑到这里给出的数，`5` 对多数人偏高（公开 issue #497/#499），所以 6× 改成**按需手动开**——把这一行改成 `5` 即可。自带旧版 4X Streamline 插件（代 B）的游戏无论写几都只有 4×（插件自己的常量）。 |
+| `MaxGeneratedFrames` | `[FrameGeneration]` | `3` | 每个真实帧生成几帧，`0`–`5`：`5`=6×，`3`=4×，`2`=3×，`1`=2×，`0`=保留运行库与游戏自己的帧数。**这是要求、不是上限，优先级最高**（2026-10-19）：运行库答给游戏的 `DLSSG.MultiFrameCountMax` 就是这个数，游戏菜单仍可以选更低的倍率；驱动 profile 里的帧数限制（私有键 `0x104C9A99`）压不低它——后端钩住运行库的 DRS 读取、去掉这个键（`mfg_drs_override`，这个键真的被设过时是 Level 1）；钩点未知的运行库构建（310.9.0）上，profile 的限制低于它时帧生成被拒绝（`max_generated_frames_unsupported{reason:"driver_profile_limit"}`）。做不到时一律报错、不降：`5` 以上是 `configuration_invalid`；`Engine=XeSS` 时 `4` 以上记 `max_generated_frames_unsupported{engine:"xess"}`，帧生成不启用（`Engine=XeSS` 时它还决定模型：`1` = model 18、只有 2X，其它 = model 15、每个倍率含 2X，C138）；RTX 40 跑运行库自己的内核（现在只有 `KernelImage=Original`）时 `2` 以上记 `max_generated_frames_unsupported{reason:"runtime_kernels"}`，帧生成被拒绝；游戏自带代 A 运行库（≤ 3.8.x、旧 Streamline 插件只驱动 2×）时不论写几帧生成都不启用（见“游戏自带的运行库是哪一代”）。出厂值是 `3`（4×）：自带 Dynamic MFG 的游戏默认会直接跑到这里给出的数，`5` 对多数人偏高（公开 issue #497/#499），所以 6× 改成**按需手动开**——把这一行改成 `5` 即可。自带旧版 4X Streamline 插件（代 B）的游戏无论写几都只有 4×（插件自己的常量）。 |
 | `Preset` | `[DLSSG]` | `A` | DLSSG 渲染预设，**每个特性都钉住：INI 写什么就跑什么**，游戏的 `DLSSG.UserInterfaceRecompositionEnabled` / `DLSSG.LiteCandidateBlendingEnabled` 与驱动预设 `0x10E41DF1` 都改不了它（2026-10-22，`docs/COMPAT.md` C102）。`A`（默认，不写也是 `A`）= 关 UI 重组、关 FG Lite；`B` = 开 UI 重组（生成帧里 HUD/UI 更干净）——**但 B 只在游戏同时向 DLSS-G 交出 HUD-less 图和 UI 平面时才生效**，多数游戏不提供、此时与 A 相同；这种情况日志记一条 Level 1 的 `preset_ineffective`（每个特性句柄只在第一次 Evaluate 查一次，写明缺哪张平面），见 COMPAT C87；`C` = FG Lite（只有 310.9.16：每生成帧 GPU 时间 −32…−54 %，画质略低）。`Auto`（2026-10-22 之前的出厂值，让游戏 / 驱动决定）已删除：写了按 `A` 运行并记一条 `configuration_warning`。`[DLSSG] Preset=`（写了空值）算写错：`configuration_invalid`，帧生成不启用。旧位置 `[Compatibility] Preset` 不再读取，规则与 `Optimized` 的旧位置相同：与新键同写、或写的是 `A` / `Auto` 只告警，单独写 `B` / `C` 是 `configuration_invalid`。只对 `Engine=DLSS` 生效。 |
 | `FlowResolution` | `[XeSSFG]` | `Middle` | XeSS-FG 光流分辨率：`Coarse` / `Middle` / `Fine`（XeSS-FG 运行库的 `0x410` / `0x408` / `0x208`），越细越慢；`CoarseAt4K`（可选，业主 10-17）= 输出像素数 ≥ 3840 × 2160（8 294 400，按总像素而不是高度：5120 × 2160、3840 × 2400 算，2880 × 2160 不算）的特性用 `Coarse`，其余用 `Middle`，每个特性在 CreateFeature 时按游戏声明的输出尺寸定一次，记一条 `xefg_flow_choice`（RTX 3070 上 4K `Coarse` 比 `Middle` 每生成帧少约 0.45–0.52 ms，画质见 `docs/COMPAT.md` C95）。只对 `Engine=XeSS` 生效；值在两个引擎下都检查，拼错是 `configuration_invalid`，帧生成不启用。 |
-| `UseHudless` | `[XeSSFG]` | `Auto` | `Auto`（默认）= 与 `0` 相同（2026-11-10 起，C139）：后缓冲做网络输入，整幅画面（含 UI）一起插值，不管游戏给不给 HUD-less 画面；`1` = 严格：没有可用的无 HUD 画面的帧是 `xefg_kernel_fatal{kind:"hudless"}`、进程结束（`0xE0D55001`）；`0` = 不用（与 `Auto` 相同）。2026-10-19 之前取值是 `0/1`、出厂 `1`；10-19 到 11-10 之间 `Auto` 是逐帧自动。只对 `Engine=XeSS` 生效；拼错同上。 |
+| `UseHudless` | `[XeSSFG]` | `Auto` | `Auto`（默认）= 与 `0` 相同（2026-11-10 起，C139）：后缓冲做网络输入，整幅画面（含 UI）一起插值，不管游戏给不给 HUD-less 画面；`1` = 严格：没有可用的无 HUD 画面的帧是 `xefg_kernel_fatal{kind:"hudless"}`、进程结束（`0xE0D55001`）；`0` = 不用（与 `Auto` 相同）。只对 `Engine=XeSS` 生效；拼错同上。 |
 | `Level` | `[Logging]` | `1`（不写时是 `2`） | `0` 关闭日志；`1` 只记错误；`2` 增加配置、加载和能力信息；`3` 再增加内核创建、Evaluate 和标记信息。所有模块、所有进程都追加写同一个文件 `<Directory>\dlssg_sm86.log`（默认 `dlssg_sm86\logs\dlssg_sm86.log`）；每行先是本地时间、`pid N`、EXE 名和级别字母（E = Level 1 / I = 2 / D = 3），再是 JSON 记录，例如 `2026-10-22 14:03:11.482  pid 12345  Cyberpunk2077.exe  E  {"event":...}`；只看一个游戏时按 EXE 名或 pid 过滤（`Select-String` / `findstr`）。代理在每个进程的第一条记录前写一条 `log_session`（exe、pid、代理路径与 SHA-256、版本）。文件不会自己清空，要从头开始就删掉它。 |
 | `Directory` | `[Logging]` | `dlssg_sm86\logs` | 日志目录，相对路径以 INI 目录为基准。 |
 | `Mode` | `[Runtime]` | `Bundled` | 运行库来源。`Bundled` = 随包的 `dlssg_sm86\runtime\nvngx_dlssg.dll`（普通安装用这个，无须版本匹配）。`External`（`[Runtime] Path` 指定另一个位置，默认值就是上面那个文件）/ `Pinned` 是高级用法，见下。`Auto` 在 0.4.0 删除：写了按 `Bundled` 运行并记一条 `configuration_warning`。 |
-| `Mode` | `[SuperResolution]` | `Off` | DLSS 超分，只在 RTX 30 / RTX 20 上生效。`Off` = 不介入，与没有这一节完全相同；`M-INT8` / `L-INT8` = 所有画质档都钉预设 M / L、跑本项目的 INT8 内核（档位在游戏里选；画质 / 平衡 / DLAA 档比游戏自己的 K 慢）；`M-FP16` / `L-FP16` = 同一预设、NVIDIA 自己的内核。别的值超分不启用。见下面 `[SuperResolution]` 一节。 |
+| `Mode` | `[SuperResolution]` | `Off` | DLSS 超分，只在 RTX 30 / RTX 20 上生效。`Off` = 不介入，与没有这一节完全相同；`M-INT8` / `L-INT8` = 所有画质档都钉预设 M / L、跑默认 V15 高保真 INT8 内核（约 1.31×–1.39× vs FP16）；`M-PERF` / `L-PERF` = 可选 Stage-2 蒸馏性能档（RTX 30 约 1.74×–1.87×，RTX 20 为全稠密 sm_75 对偶版）；`M-FP16` / `L-FP16` = 同一预设、NVIDIA 自己的内核。别的值超分不启用。见下面 `[SuperResolution]` 一节。 |
 
 一般安装保留出厂 INI 不动即可（档位 1，画面与官方运行库逐位一致）。想再快一点、接受不逐位一致把 `Optimized` 改成
 `2`，想对比原厂数值改成 `0`，其它一律不用碰。从老版本升级时保留了旧 INI 的，仍是旧 INI 里写的档位
@@ -206,14 +210,14 @@ Blackwell 这类工作站卡；名字不带 RTX 的数据中心卡不受影响�
 
 ## INI 键的稳定性：三级
 
-加载器读的 INI 键一共 62 个（`tests/golden/surface.json` 的 `ini_keys`，CTest `compat_surface` 逐个钉住，见
+加载器读的 INI 键一共 71 个（`tests/golden/surface.json` 的 `ini_keys`，CTest `compat_surface` 逐个钉住，见
 `docs/COMPAT.md` C4）。它们按对外的承诺分三级，另有四个旧名（2026-10-05 业主定；2026-10-14 两个插帧引擎
 的布局又加了两个，C84；2026-10-22 起其中三个不再读取，C102）：
 
 | 级 | 哪些键 | 承诺 |
 |---|---|---|
 | **1 冻结** | 出厂 INI 里的 11 个键（2026-10-10 起含 `[SuperResolution] Mode`；2026-10-14 起含 `[FrameGeneration] Engine` 与 `[DLSSG]`、`[XeSSFG]` 两节；`[XeSSFG] Model` 2026-10-23 到 10-26，C111 删除） | 节、键名和取值的含义都不变。真要改名，旧写法要么只记一条 `configuration_warning` 指向新写法（新键也写了，或写的是新键不写时本来就跑的值），要么是 `configuration_invalid`（照旧写法会跑出别的东西时），从不悄悄改跑别的：2026-10-14 `Optimized` / `Preset` 搬进 `[DLSSG]`，旧位置 2026-10-22 起就按这条处理。 |
-| **2 保持兼容** | 写给玩家的 3 个键：`[Compatibility] SpoofArchToGame`、`[FrameGeneration] CatmullRomWarp`、`[Runtime] Path`（`[SuperResolution] Tier` 与 `[Compatibility] AccelerateNewerGpus` 原在这一级，2026-10-19 删除；`[XeSSFG] Runner` 也原在这一级，2026-10-22 删除） | 可以增加取值、改进行为，但不会悄悄失效：改名时旧写法要么继续生效，要么记一条 `configuration_warning` 说明替代写法。删除见下面。 |
+| **2 保持兼容** | 写给玩家的 4 个键：`[Compatibility] SpoofArchToGame`、`[FrameGeneration] CatmullRomWarp`、`[Runtime] Path`、`[RayReconstruction] Mode`（2026-11-11 恢复；`[SuperResolution] Tier` 与 `[Compatibility] AccelerateNewerGpus` 原在这一级，2026-10-19 删除；`[XeSSFG] Runner` 也原在这一级，2026-10-22 删除） | 可以增加取值、改进行为，但不会悄悄失效：改名时旧写法要么继续生效，要么记一条 `configuration_warning` 说明替代写法。删除见下面。 |
 | **3 诊断** | 其余全部：开发、验证、抓取、探针与测量用的键，内核格式与内核族、架构上报值、运行库路线的高级写法 | 版本之间可以改名、改义或删除。 |
 | **旧名** | `[FrameGeneration] Optimized` 与 `[Compatibility] OptimizedKernels`（`[DLSSG] Optimized` 的旧位置 / 旧名）、`[Compatibility] Preset`（`[DLSSG] Preset` 的旧位置）、`[Compatibility] ImageApprox`（`[FrameGeneration] ImageApprox` 的旧位置） | `[Compatibility] ImageApprox` 仍按原意生效，写了就记一条 `configuration_warning` 指向新键（`(honoured)`；新位置也写了时 `(ignored)`）。另外三个 2026-10-22 起不再读取：与新键同写、或写的是新键不写时的值（`Optimized=0`、`Preset=A` / `Auto`）记一条 `configuration_warning`（`(no effect)`）；单独写了别的值是 `configuration_invalid`（`allowed` 写明改成哪个新键），帧生成不启用。 |
 
@@ -225,13 +229,14 @@ Blackwell 这类工作站卡；名字不带 RTX 的数据中心卡不受影响�
 - `[FrameGeneration]`：`SkipRepeatedRealCopy`（2026-10-08，见下面「`SkipRepeatedRealCopy`（已删除）」）、`ForceGeneratedFrames`（10-19）、`DetailRestore` 与 `DetailRestoreA` / `B` / `C` / `D` / `Alpha` / `Gate` / `CasMul` / `WeightProbe`（10-21；模式 A 现在是 `CatmullRomWarp`，两个值对调：旧的 `DetailRestoreA=2`（五抽头）= `CatmullRomWarp=1`）、`ForcePluginFrames`（10-22）。
 - `[Compatibility]`：`AccelerateNewerGpus`（10-19）、`HardwareBilinear` / `LaunchChains` / `PlainVariant` / `ChainBlock0`（10-21）、`SM75Family`（10-22）。
 - `[XeSSFG]`：`Runner`（10-22）、`Model`（10-26）。
-- `[Runtime]`：`RRMode` / `RRPath`（10-09）、`CacheDirectory`（10-21）；`[RayReconstruction]` 整节（10-09）；`[Backends]` 整节（10-22）。
+- `[Runtime]`：`CacheDirectory`（10-21）；`[Backends]` 整节（10-22）。（`RRMode` / `RRPath` 与 `[RayReconstruction]` 整节 10-09 删除、2026-11-11 恢复，见下面「[RayReconstruction]」。）
+- `[RayReconstruction]`：`Int8`、`Int8Observe`、`ForcePreset` 与六个 `ForcePreset<档位>`、`KernelSetSM`（10-03）。
 - `[SuperResolution]`：`Int8`、`Int8L`、`Int8M`、`ForcePreset*`（10-03）、`Tier`（10-19）。
-- `[Logging] DebugOutput`（10-22）；`[Debug]`：`CaptureRR` / `CaptureFeature`（10-09）、`QueueTrace`（10-21）、`NgxLog` / `NgxLogLevel`、`CaptureInputs` / `CaptureOutputs` / `CaptureRingSlots` / `CaptureVramMB`、`CaptureSRFrames`（`CaptureSR` 的旧别名）/ `CaptureSRSkip` / `CaptureSRRingSlots` / `CaptureSRMemoryMB` / `CaptureSRVramMB` / `CaptureSRAsyncCopy`（10-22）。
+- `[Logging] DebugOutput`（10-22）；`[Debug]`：`QueueTrace`（10-21）、`NgxLog` / `NgxLogLevel`、`CaptureInputs` / `CaptureOutputs` / `CaptureRingSlots` / `CaptureVramMB`、`CaptureSRFrames`（`CaptureSR` 的旧别名）/ `CaptureSRSkip` / `CaptureSRRingSlots` / `CaptureSRMemoryMB` / `CaptureSRVramMB` / `CaptureSRAsyncCopy`（10-22）。
 
 删除的**值**照旧告警：`[DLSSG] Preset=Auto`（2026-10-22，按 `A` 运行）与 `[Runtime] Mode=Auto`（0.4.0，按 `Bundled` 运行）各记一条 `configuration_warning`；这是第 1 级键取值的改动，业主决定。2026-10-19 `[XeSSFG] UseHudless` 的 `1` 改成严格档（原来的行为改叫 `Auto`，出厂值随之改成 `Auto`），同样是业主决定；2026-11-10 起 `Auto` 改成与 `0` 相同（C139）。
 
-| 节 | 第 1 级（11） | 第 2 级（3） | 第 3 级（44） | 旧名（4） |
+| 节 | 第 1 级（11） | 第 2 级（4） | 第 3 级（52） | 旧名（4） |
 |---|---|---|---|---|
 | `[General]` | `Enabled` |  |  |  |
 | `[DLSSG]` | `Optimized`、`Preset` |  |  |  |
@@ -239,9 +244,10 @@ Blackwell 这类工作站卡；名字不带 RTX 的数据中心卡不受影响�
 | `[FrameGeneration]` | `Engine`、`MaxGeneratedFrames` | `CatmullRomWarp` | `ImageApprox`、`ImageApproxMask` | `Optimized`（`[DLSSG] Optimized` 的旧位置，不再读取） |
 | `[Compatibility]` |  | `SpoofArchToGame` | `DisableFusions`、`ForceSM86Route`、`ImagePatches`、`KernelImage`、`Router`、`SimulateAmpere`、`SpoofArchValue` | `ImageApprox`（`[FrameGeneration] ImageApprox` 的旧位置）、`OptimizedKernels`（`Optimized` 的旧名，不再读取）、`Preset`（`[DLSSG] Preset` 的旧位置，不再读取） |
 | `[Logging]` | `Level`、`Directory` |  | `CrashRecord`、`EvaluateEvery`、`File`、`FrameTiming` |  |
-| `[Runtime]` | `Mode` | `Path` | `SRMode`、`SRPath` |  |
+| `[Runtime]` | `Mode` | `Path` | `RRMode`、`RRPath`、`SRMode`、`SRPath` |  |
 | `[SuperResolution]` | `Mode` |  | `Auxiliary`、`KernelImage`、`KernelSet`、`KernelSetSM`、`ObserveFrames` |  |
-| `[Debug]` |  |  | `Capture`、`CaptureAsyncCopy`、`CaptureDirectory`、`CaptureLean`、`CaptureMemoryMB`、`CaptureNoStall`、`CaptureSR`、`CaptureSRBursts`、`CaptureSRDedup`、`CaptureSRDirectory`、`CaptureSRLean`、`CaptureSRMaxGB`、`CaptureSRNoStall`、`CaptureSRStartKey`、`CaptureSRStartOnCreate`、`CaptureSRStride`、`CaptureSkip`、`CaptureStartKey`、`CaptureStartOnReset`、`MarkGeneratedFrames`、`MarkerScale`、`MarkerX`、`MarkerY`、`MfgProbe` |  |
+| `[RayReconstruction]` |  | `Mode`（不在出厂 INI 里） | `KernelImage`、`KernelSet`、`Observe`、`ObserveFrames` |  |
+| `[Debug]` |  |  | `Capture`、`CaptureAsyncCopy`、`CaptureDirectory`、`CaptureFeature`、`CaptureLean`、`CaptureMemoryMB`、`CaptureNoStall`、`CaptureRR`、`CaptureSR`、`CaptureSRBursts`、`CaptureSRDedup`、`CaptureSRDirectory`、`CaptureSRLean`、`CaptureSRMaxGB`、`CaptureSRNoStall`、`CaptureSRStartKey`、`CaptureSRStartOnCreate`、`CaptureSRStride`、`CaptureSkip`、`CaptureStartKey`、`CaptureStartOnReset`、`MarkGeneratedFrames`、`MarkerScale`、`MarkerX`、`MarkerY`、`MfgProbe` |  |
 
 
 ## 高级 / 诊断键（不在出厂 INI 里）
@@ -331,8 +337,9 @@ Blackwell 这类工作站卡；名字不带 RTX 的数据中心卡不受影响�
 （只要游戏开了 DLSS 超分或 DLAA，帧生成不必打开，显卡也不必是 Ampere），任何 DLSS 版本（2.x / 3.x / 310.x）、
 游戏直接调 NGX 还是经 UE 插件 / Streamline `sl.dlss` 都一样。录的是 DLSS 超分（NGX feature 1）每帧的
 颜色 / 深度 / 运动矢量 / 曝光输入和全部参数，给 INT8 超分工作做真实内容的标定与验证。`CaptureSR=0` 时整套机制不存在
-（连后端都不会为它加载）。用**光线重建**（Ray Reconstruction，feature 13）的游戏不创建 feature 1，这时什么都录不到，
-后端会记一条 `capture_sr_feature{stage:"other_feature"}` 说明原因。
+（连后端都不会为它加载）。用**光线重建**（Ray Reconstruction，feature 13）的游戏不创建 feature 1，这时 `CaptureSR` 什么都录不到，
+后端会记一条 `capture_sr_feature{stage:"other_feature"}` 说明原因；要录这类游戏用 `[Debug] CaptureRR=N`（= `CaptureSR=N` 加
+`CaptureFeature=13`，同一套会话指向 feature 13，manifest schema 3，`docs/CAPTURE_SR.md` 第 9 节）。
 
 **`[General] Enabled=0` 不会关掉它**：那个键关的是帧生成那套（替换内核的部分），而这套抓取不属于它。
 `Enabled=0` + `CaptureSR=N` 就是“只采集输入”的部署：随包的 DLSS-G 运行库文件连打开都不打开、`nvngx_dlssg.dll` 原样交给系统
@@ -384,12 +391,12 @@ C96；机制与验证在 `docs/SR.md`）。玩家面只有一个键 `Mode`，五
 
 **游戏里开着光线重建（Ray Reconstruction）时，这一节不起作用。** 光线重建取代超分：游戏创建的是 NGX feature 13（DLSS-D，
 降噪与放大由同一个网络完成），**根本不创建 feature 1**，所以 `Mode` 用不上；画质档仍然决定渲染分辨率，跑的是游戏自己的
-光线重建（本项目不碰它，见下一节）。在游戏设置里关掉光线重建，超分路线就回来。赛博朋克 2077 实测：路径追踪 + 光线重建的
+光线重建（出厂不碰它；研究版的 `[RayReconstruction] Mode=Mixed` 见下一节）。在游戏设置里关掉光线重建，超分路线就回来。赛博朋克 2077 实测：路径追踪 + 光线重建的
 整局里没有一条 `sr_*` 记录、没有 feature 1。
 
 | 配置项 | 值 | 默认 | 说明 |
 |---|---|---|---|
-| `Mode` | `Off` / `M-INT8` / `L-INT8` / `M-FP16` / `L-FP16` | **`Off`** | `Off` = 不介入。其余四个值都把游戏请求的超分 snippet 换成随包的 **310.9.16**（`dlssg_sm86\sr\nvngx_dlss.dll`），并在**全部六个画质档**（DLAA、超高画质、画质、平衡、性能、超级性能）上**钉住** M 或 L；用哪一档由玩家在游戏菜单里选。`X-INT8` 跑本项目的静态 INT8 内核（M 的 12 个网络内核；L 在 RTX 30 / RTX 20 上是 10 个——第一层与最后一层留在运行库自己的 FP16 内核上，那两层的 INT8 在这两代卡上反而更慢，`docs/SR.md` 第 3 节——加上 D3D12 上逐位等价的 post / downsample 重写）；`X-FP16` 一切相同、只是内核是 NVIDIA 自己的——**同字母 INT8 的 A/B 对照**（同运行库、同预设，只差内核）。**只有这五个值**：写别的（包括 2026-10-10 到 10-19 的 `On`）是非法值，记一条 L1 `configuration_invalid{section,key,value,allowed,effect:"super_resolution_not_enabled"}`，超分不启用（与 `Off` 相同）。 |
+| `Mode` | `Off` / `M-INT8` / `L-INT8` / `M-PERF` / `L-PERF` / `M-FP16` / `L-FP16` | **`Off`** | `Off` = 不介入。其余六个值都把游戏请求的超分 snippet 换成随包的 **310.9.16**（`dlssg_sm86\sr\nvngx_dlss.dll`），并在**全部六个画质档**上**钉住** M 或 L；用哪一档由玩家在游戏菜单里选。`M-INT8` / `L-INT8` 跑默认高保真 V15 INT8 集合（RTX 3080 Ti 4K Quality 约 1.31×–1.39× vs FP16，L 保持 launch 0 原生、M 全部 12 发射替换）；`M-PERF` / `L-PERF` 跑可选 Stage-2 蒸馏性能档集合（`*_perf`：RTX 30 用 2:4 稀疏 + 自定义零溢出 CUDA INT8 + 2-tube + Stage-2 post，4K Quality 约 1.74×–1.87× vs FP16；RTX 20 用 100% 稠密 sm_75 对偶版）；`M-FP16` / `L-FP16` 跑 NVIDIA 自己的 FP16 内核（同字母 A/B 对照）。写别的值（含已删除的 `On`）是非法值，记一条 L1 `configuration_invalid`，超分不启用。 |
 
 **INT8 的收益在性能档与超级性能档**：3070 实测一次 Evaluate 的 GPU 时间（INT8 对同运行库、同预设的 FP16，1080p–4K × 四档 × 两族）
 M −9.4…−23.2 %（−0.10…−2.12 ms）、L −6.5…−16.3 %（−0.08…−1.89 ms）。**画质 / 平衡 / DLAA 档也被钉成 M / L**，而游戏在这几档
@@ -457,19 +464,68 @@ Vulkan 特性被拒绝（`sr_feature_refused`，`route_hooks_unavailable`，`0xb
 以及第一次用到 Vulkan NGX 时才出现的 `fg_gate_hooks_vk`。**这条路线目前只有静态与无 GPU 的证据**，见
 `docs/COMPAT.md` 缺口 G13。
 
-### [RayReconstruction]（已删除）
+### [RayReconstruction]
 
-**2026-10-09 起本项目不碰光线重建**（NGX feature 13，业主决定；为什么见 `docs/RR.md`）。原来的 `Mode=Mixed` 把游戏请求的
-光线重建 snippet 换成随包的 310.9.0.0、钉预设 F、跑混合 INT8 内核集；赛博朋克 2077 实测它与游戏自己的光线重建帧率持平
-（4K 超级性能档、帧生成 4X：26.86 对 26.89 fps），对玩家没有好处，所以整条删除。现在 `nvngx_dlssd.dll`（游戏目录里的，或
-NVIDIA App 覆盖时模型库里的）**原样加载**：不拦截、不 hash、不装钩子、一条 `rr_*` 记录都没有——与原来出厂的
-`Mode=Off` 完全相同（写了 `[Debug] CaptureSR` 时，它的加载照旧像 `nvngx_dlss.dll` 的一样武装超分抓取，好让日志说清
-"这个游戏用的是 feature 13"）。发布包里不再有 `dlssg_sm86\rr\`，老安装留下的这个目录不会被读取，可以删。
+**DLSS 光线重建（NGX feature 13）路线**，与帧生成、与超分三者互相独立。2026-10-09 删除（赛博朋克 2077 上对玩家没有
+帧率收益），**2026-11-11 按删除前的设计恢复**（业主决定；RTX 3080 Ti 上的游戏内验证还没做）。**两个
+选择：`Mode=Off`（出厂）或 `Mode=Mixed`**（机制、地址推导与 2026-10 的验证在 `docs/RR.md`）。**出厂 Off——出厂 INI 不写这一
+节——时这个进程与没有这段代码的版本逐字节相同**（不拦 `nvngx_dlssd.dll`、不 hash 那份 79 MB、不装钩子、一条 `rr_*`
+记录都没有，`configuration` 连字段都不多一个；写了 `[Debug] CaptureSR` / `CaptureRR` 时它的加载照旧武装抓取）。
 
-**光线重建一开就取代超分**：游戏只创建 feature 13，`[SuperResolution]` 的设置在这期间全部不生效（上一节开头）；
-要测超分 INT8 就在游戏里关掉光线重建。
+**光线重建一开就取代超分**：游戏只创建 feature 13，`[SuperResolution]` 的设置在这期间全部不生效（上一节开头）。
+所以同一款游戏要比"超分 INT8"就得在游戏里关掉光线重建，要比"光线重建"就只看这一节。
 
-**旧键**：这一节的全部键与 `[Runtime] RRMode` / `RRPath`、`[Debug] CaptureRR` / `CaptureFeature` 不读（2026-10-26 起，C113；此前只为告警而读）：旧 INI 里的 `Mode=Mixed` 什么都不做。
+**`Mode=Mixed` 做什么**：把游戏请求的光线重建 snippet 换成随包的 **310.9.0.0**（`dlssg_sm86\rr\nvngx_dlssd.dll`，
+79 MB，以文件随包不内嵌；**RR2 网络 = 预设 F**，赛博朋克 2077 现在自带的 310.9.1.0 不是这一份，地址只对 310.9.0.0 成立），
+六档预设全部钉成 F，并跑随包的**混合内核集**（RTX 30 上 `dlssg_sm86\rr\set_sm_86`，RTX 20 上 `set_sm_75`）：RR2 的十六个
+网络发射里，前两个（`enc0` / `enc1`）留在 NVIDIA 自己的 FP16 内核上，其余十四个换成我们的静态 INT8 内核。2026-10 在
+RTX 3070 上：离线每帧 −15.5 %，赛博朋克 2077 对同运行库同预设的 FP16 +4 % fps，对官方输出的掩码 PSNR 两段录像分别是
+54.7 / 59.1 与 42.1 / 44.3 dB（8 帧最小 / 中位）；对游戏**自己的**光线重建（自带 snippet、它自己的预设）没有帧率收益
+（4K 超级性能档 + 帧生成 4X：26.86 对 26.89 fps），这就是 10-09 删除它的理由。
+
+**只在内核包有可用集合的 RTX 卡上生效**。第一次加载 `nvngx_dlssd.dll` 时、在换任何东西之前，代理先问一次显卡（CUDA
+驱动 API：计算能力、显卡名与驱动版本）与包（`dlssg_sm86\rr\index.json` 的闸门摘要）：只有某块 NVIDIA 显卡的计算能力在
+包里某个可用混合集合的 `allowed_device_sm` 里、**名字里有 `RTX`**、且驱动实现 CUDA 13.0 或更高（R580，预设 F 的最低驱动），
+`Mixed` 才生效。随包的包是 RTX 30（sm_86）与 RTX 20（sm_75）两个集合。**其它任何情况——RTX 50、RTX 40、GTX 16 与 Turing
+T 系列（sm_75 但没有张量核心，`reason:"device_not_rtx"`）、驱动太老、没有 CUDA——`Mixed` 与 `Off` 完全一样**：不换
+snippet、不装钩子，只写一条警告级 `rr_gate` 记录说明原因，游戏照常用自己的 DLSS-D。
+
+**RTX 20 上没有测过的东西，照实说**：`set_sm_75` 与 `set_sm_86` 是同一批权重镜像、同一组宿主宽度、同一组桥，
+内核是 sm_86 那份改写成 sm_75；在 RTX 3070 上它的 PTX 与 sm_86 集合的输出逐位相同（两段录像各 8/8 帧）。但
+**RTX 20 上的速度没有量过**，**宿主权重宽度是推断的**，sm_75 的 cubin 也没在真卡上加载过。宽度若对不上，路线在第一帧
+观察时就整条关掉（`rr_route_decline{reason:"weight_binding_mismatch"}`），一个我们的内核都不换，不会崩——但 snippet 已经换了，
+这时跑的是 310.9.0 预设 F 的官方内核；要回到游戏自己的 DLSS-D 就写 `Mode=Off`。
+
+| 配置项 | 值 | 默认 | 说明 |
+|---|---|---|---|
+| `Mode` | `Off`/`Mixed`/`Performance` | **`Off`** | `Off` 不介入（C52）；`Mixed` 为默认严格等价加速档（RTX 30 `set_sm_86` / RTX 20 `set_sm_75`，V15_CHAMP，RTX 30 ≈1.35×）；`Performance` 为可选突破等价性能档（RTX 30 `set_sm_86_perf` / RTX 20 `set_sm_75_perf`，级联蒸馏 `S2C_T2_SweetSpot`，RTX 30 ≈1.60×–1.68×；RTX 20 两套集合均在 RTX 30 上前向 JIT 验过 8/8 帧逐位一致，真卡速度未实测）。写错的值是一条 L1 `configuration_invalid`，本节不启用（C97）；空值等于 `Off`。 |
+
+**已移除的键不读**（C113）：`Int8`、`Int8Observe`、`ForcePreset`、`ForcePresetDLAA` / `ForcePresetQuality` /
+`ForcePresetBalanced` / `ForcePresetPerformance` / `ForcePresetUltraPerformance` / `ForcePresetUltraQuality`、`KernelSetSM`（2026-10-03
+删除）写了与没写一样——**所以旧 INI 的 `Int8=1` 不再打开任何东西，没有 `Mode=Mixed` 就是 Off**。预设不能选：Mixed 就是 F
+（混合集合只有 RR2 这一个网络），Off 就是游戏自己的。
+
+**诊断键**（不在出厂 INI 里，玩家不需要；没有一个能让 Mixed 在上面那道检查不放行的显卡上生效；非法值同样是
+`configuration_invalid`、本节不启用）：
+
+| 配置项 | 值 | 默认 | 说明 |
+|---|---|---|---|
+| `Observe` | 0..4096 | **0** | 与 `Mode=Mixed` 同用：同一个 snippet、同一个预设 F，记录前 N 次网络发射（`rr_launch`，带宿主权重缓冲宽度 `host_weight_bytes`），**一个内核都不换**。它是 Mixed 的**同运行库同预设 FP16 基线**——拿 `Off` 当基线比的是游戏自带的运行库和预设，不只是内核。 |
+| `KernelSet` | 目录 | **`dlssg_sm86\rr`** | 内核集"包"目录（相对路径相对代理自己那个目录；要有 `index.json` 和它的 `gate_summary`），只用于测一个重新生成或加了集合的包。那里的集合必须是混合集合、为 310.9.0.0 构建、写明架构与每个被替换发射的宿主宽度，否则不算；全 INT8 集合一律拒绝。指向一个不存在的目录 = 这台显卡没有可用集合 = Off。 |
+| `KernelImage` | `auto`/`ptx`/`cubin` | **`auto`** | 先试集合的哪一种镜像。`cubin` 是偏好不是要求：建不出来就回退到 PTX 容器并记一条 `rr_kernel_image_fallback`（这是这条线 2026-10-03 的规则，与帧生成 / 超分"被拒即致命"不同）。两种镜像是同一批内核。 |
+| `ObserveFrames` | 1..64 | **1** | 先整帧观察几帧，把每一次发射都验过之后再开始替换。 |
+
+**预设 F 要求驱动 ≥ 580.00**：上面那道检查在换 snippet 之前就按 CUDA 版本拒绝；万一走到后端，后端按 NvAPI 读到的驱动号
+再拒绝一次钉 F（`rr_preset_force_unavailable{reason:"driver_below_minimum"}`），而不是降级成 E。
+
+每一道闸门都朝"游戏自己的 snippet"失败：显卡没有集合、文件缺失、哈希不符、地址布局不认识、解析器自己报错——
+全部是"照原样转发并记一条日志"，绝不会让特性创建失败或画面出错（这是 2026-10-03 的设计；超分自 10-20 起改成拒绝加载，
+这一节没有跟着改，`docs/RR.md` 文首）。
+
+**日志**（`dlssg_sm86\logs\dlssg_sm86.log`）：放行时 `rr_gate{allowed:true}` 之后依次是 `rr_runtime_redirect`、`rr_configure`、
+`rr_kernel_set`、`rr_preset_force_install`、`rr_install`、`rr_backend_install`、`rr_requested`，第一次建内核时 `rr_device{replacing:true}`
+与每个被替换内核一条 `rr_kernel_replacements`，第一个替换帧 `rr_weight_image`，退出时 `rr_exit`；这些都是 I 级，要
+`[Logging] Level=2` 才写。拒绝与失败是 E 级，出厂 `Level=1` 就写。完整的记录表在 `docs/RR.md` 第 5 节。
 
 ### [Runtime]
 
@@ -478,6 +534,8 @@ NVIDIA App 覆盖时模型库里的）**原样加载**：不拦截、不 hash、
 | `Path` | 路径 | `dlssg_sm86\runtime\nvngx_dlssg.dll` | `Mode=External` 与 `Mode=Pinned` 使用，指向 `nvngx_dlssg.dll`。**默认值就是 `Bundled` 用的那个文件**，所以 `Mode=External` 不写 `Path` 等价于 `Bundled`（与 `SRPath` 同构）。 |
 | `SRMode` | `Bundled`/`External`/`Pinned` | 跟随 `Mode` | 超分 snippet 的同一套选择（`Auto` 与 `Mode=Auto` 一起在 0.4.0 删除，按 `Bundled` 运行并告警）。**默认跟随 `Mode`**：把一个 NVIDIA snippet 外置、钉住或关掉的人基本都是两个都想要。`Bundled` = **包里那个文件** `dlssg_sm86\sr\nvngx_dlss.dll`（74 MB，不内嵌进 DLL——一个发布有六个代理名），用之前校验 SHA-256；不在或不对就记 `sr_runtime_unavailable`，**这次 `nvngx_dlss.dll` 的加载被拒绝**、超分不启用（2026-10-20 起；此前把游戏交回它自己的 DLSS，INT8 Mode 下那就是原厂 FP16）。 |
 | `SRPath` | 路径 | `dlssg_sm86\sr\nvngx_dlss.dll` | `SRMode=External` 与 `SRMode=Pinned` 使用。哈希不符会记 `external_runtime_rejected{feature:"super_resolution"}`（`Pinned` 是 `sr_pinned_runtime_rejected`），**这次加载被拒绝**、超分不启用（2026-10-20 起；此前回退 `Bundled` 并记 `configuration_warning`）。 |
+| `RRMode` | `Bundled`/`External`/`Auto`/`Pinned` | 跟随 `Mode` | 光线重建 snippet 的选择（`[RayReconstruction] Mode=Mixed` 时才用），默认跟随 `Mode`。`Bundled` = 包里那个文件 `dlssg_sm86\rr\nvngx_dlssd.dll`（79 MB，不内嵌），用之前校验 SHA-256；不在或不对就记 `rr_runtime_unavailable` 并把游戏交回它自己的光线重建。`Auto` 是这一节保留的值（"游戏自己那份正好是 310.9.0.0 时只装钩子"），几乎永远走不到：赛博朋克 2077 自带的是 310.9.1.0。写错的值是 `configuration_invalid`，光线重建路线不启用。 |
+| `RRPath` | 路径 | `dlssg_sm86\rr\nvngx_dlssd.dll` | `RRMode=External` 与 `RRMode=Pinned` 使用。哈希不符会记 `external_runtime_rejected{feature:"ray_reconstruction"}` + `configuration_warning` 并**回退 `Bundled`**（这条线 2026-10-03 的规则；`SRPath` 自 10-20 起是拒绝）。默认就是随包那份，所以 `RRMode=External` 不写 `RRPath` 等价于 `Bundled`。 |
 
 `Mode` 值：`Bundled`（普通安装，随包的 `dlssg_sm86\runtime\nvngx_dlssg.dll` + 随包的后端）；**`External`（运行库放在别处，由 `Path` 指定——见下一段）**；（`Auto`——加载游戏请求的原运行库——在 0.4.0 删除，旧值按 `Bundled` 运行并记一条 `configuration_warning`，COMPAT C86）；`Pinned`（使用 `Path` 指定的运行库，需匹配后端）。加载 / 安装失败（`backend_unusable`、`install_failed`、后端的上限低于 `MaxGeneratedFrames` 等）时**不再把游戏自己的 `nvngx_dlssg.dll` 交给它**（2026-10-19；`External` / `Pinned` 同样）：加载器记 `runtime_selection_failed{action:"frame_generation_not_enabled: the nvngx_dlssg.dll load is refused"}`，这次加载失败，帧生成不启用——RTX 40 / 50 上这意味着没有帧生成，而不是运行库自己的 2X。
 超分那一侧，游戏（或 NVIDIA App 的覆盖）已经映射了 310.9.16 时，任何模式下都不需要替换，只装钩子，记 `sr_runtime_adopted`。

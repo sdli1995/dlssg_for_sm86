@@ -57,6 +57,18 @@ which holds them with no code of its own - are post-training quantizations of
 that snippet's own network weights: derived from NVIDIA material, binary only,
 and not covered by the MIT license.
 
+[RayReconstruction] Mode additionally uses an unmodified DLSS Ray
+Reconstruction snippet, nvngx_dlssd.dll 310.9.0.0, 79,669,360 bytes, SHA256
+8be37e0da7a04852a84e45315f7d231ca59a3c3c71f6b4ea9680e883966b3cbf. It is a copy
+of the file the NGX model store holds at
+%ProgramData%\NVIDIA\NGX\models\dlssd\versions\20318464\files\160_E658700.bin,
+handed to the NGX core exactly as received - byte for byte - and it ships as a
+FILE beside the proxy (dlssg_sm86\rr\nvngx_dlssd.dll), never inside the DLL: it
+is 79 MB and a release carries six proxy names. The mixed kernel sets beside
+it (dlssg_sm86\rr\) are INT8 rewrites of that snippet's kernels with
+post-training quantizations of its own network weights: derived from NVIDIA
+material, binary only, and not covered by the MIT license.
+
 SM75 GPU assets: thank you to Coldwood1026 for the RTX 20-series / SM75 work.
 Repository: https://github.com/Coldwood1026/dlssg_for_sm75 (previous name:
 Coldwood1026/dlssg_for_sm86).

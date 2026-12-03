@@ -11,7 +11,7 @@
 | 超分内核包（`docs/PACK_FORMAT.md` 第三部分；同上，2026-10-11 起；按文件名签，同目录的 NVIDIA snippet 不碰） | `dlssg_sm86\sr\sr_kernels.dll` |
 | XeSS-FG 模型包（`docs/PACK_FORMAT.md` 第四部分；只有资源，同上） | `dlssg_sm86\xefg\xefg_kernels.dll` |
 
-`dlssg_sm86\runtime\`、`sr\` 下的两份 NVIDIA 运行库/snippet **不碰**（2026-10-09 前还有 `rr\` 下的光线重建 snippet）：它们是 NVIDIA 签的，重签会毁掉那个签名。
+`dlssg_sm86\runtime\`、`sr\`、`rr\` 下的三份 NVIDIA 运行库/snippet **不碰**（`rr\` 是 光线重建 snippet：2026-10-09 删除，2026-11-11 恢复）：它们是 NVIDIA 签的，重签会毁掉那个签名。
 
 **后端能被签名，是它不再内嵌进代理、改成随包文件的主要理由之一**。在此之前后端是构建时算好 SHA-256 内嵌进代理、运行时释放到 `%LOCALAPPDATA%` 再加载的，而签名会改字节、SHA 常量在签名之前算出——两者不可能同时成立，所以那份 DLL 按构造签不了名，而"刚落盘的未签名 DLL"正是杀软与 Windows Smart App Control 拒绝的形状（`docs/COMPAT.md` C10b、公开 issue #530）。现在它是用户复制进去的文件，和代理一样。
 

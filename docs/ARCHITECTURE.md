@@ -31,14 +31,14 @@ flowchart TD
 | 目录 | 内容 | 编进 |
 |---|---|---|
 | `src/proxy/` | `loader.cpp`、`loader/{log,arch_spoof}`、`file_hash`、`proxy_forward.h`、`ini_parse.h`、`ini_engines.h`、`runtime_request.h`、`generated/<name>/proxy.*` | 六个代理 |
-| `src/common/` | `mod_api.h`、`bridge.h`、`kernel_selection.h`、`frame_limits.h`、`sr_options.h`、`device_class.h` / `device_sm.h`、`sr_gate.h`、`spoof_policy.h`、`plugin_identity.h`、`runtime_identity.h` | 代理与后端 |
+| `src/common/` | `mod_api.h`、`bridge.h`、`kernel_selection.h`、`frame_limits.h`、`sr_options.h` / `rr_options.h`、`device_class.h` / `device_sm.h`、`sr_gate.h` / `rr_gate.h`、`spoof_policy.h`、`plugin_identity.h`、`runtime_identity.h` | 代理与后端 |
 | `src/backend/ngx/` | `fg_gate`（NGX 核心导出的唯一跳板）、`ngx_dispatch.h`、`param_store.h`、`requirements_status.h`、`ngx_abi.h` | 后端 |
 | `src/backend/diag/` | `capture`（含 CaptureSR）、`mfg_probe`、`drs_probe`、`marker`、`frame_timing`（`[Logging] FrameTiming`） | 后端 |
 | `src/backend/runtimes/` | `310_9_x/`：两个运行库模型（310.9.16、310.9）共用的 `backend.cpp` + `profile.h` | 后端 |
 | `src/backend/xefg/` | `[FrameGeneration] Engine=XeSS` 的引擎：`xefg_engine`、`xefg_images.h`、`xefg_handles.h`、`xefg_limits.h`、`xefg_m15_routes.h`；不构建引擎时是空桩 `xefg_absent.cpp` | 后端 |
 | `src/backend/fg/` | `jit_cache.{h,cpp}`、`variant_registry.h`、`asset_sources.h`、`fg_identity.h` | 后端 |
-| `src/backend/snippet/` | `sr_310_7/`（超分路线，含 `route.h`、`net_profile.h`、`set_choice.h`、`shader_registry.h`、`weight_buffers.h`、`sr_sha.h`；2026-10-09 前光线重建的 `rr_310_9/` 也在这一层、共用这几个头，随路线删除，`docs/RR.md`） | 后端 |
-| `src/pack/` | `fg_manifest.h`（帧生成内核包清单）、`set_summary.h`（超分闸门摘要与 `locate()`）、`sr_pack.h`（超分内核包 DLL 的清单与整包接受）、`kernel_set.{h,cpp}`（超分完整集合） | `set_summary.h` 两边，其余后端与测试 |
+| `src/backend/snippet/` | `sr_310_7/`（超分路线，以及与光线重建共用的 `route.h`、`net_profile.h`、`set_choice.h`、`shader_registry.h`、`weight_buffers.h`、`sr_sha.h`）、`rr_310_9/`（光线重建路线：2026-10-09 删除，2026-11-11 按删除前的设计恢复，`docs/RR.md`） | 后端 |
+| `src/pack/` | `fg_manifest.h`（帧生成内核包清单）、`set_summary.h`（超分 / 光线重建闸门摘要与 `locate()`）、`sr_pack.h`（超分内核包 DLL 的清单与整包接受）、`kernel_set.{h,cpp}`（超分 / 光线重建完整集合） | `set_summary.h` 两边，其余后端与测试 |
 
 `#include` 写相对 `src/` 的路径（`"common/mod_api.h"`），同目录的头只写文件名。`src/pack/` 是包的读取器源码，不是内核包或它的生成输入。
 
@@ -49,11 +49,11 @@ flowchart TD
 | `src/proxy/loader/arch_spoof.{h,cpp}` | `[Compatibility] SpoofArchToGame` 全套：导出表重定向、五个武装点、延迟记录队列、按调用方模块记一次、排除 NVIDIA 自己的组件。它**不读 settings**——重定向发生在 INI 能被解析之前，所以由 kernel32 早读（`peekSpoofPolicy`）一次决定整个进程；解析完之后 `settingsParsed()` 只把完整解析的结果与早读比较，不同就记一条 Level 1 `spoof_policy_mismatch`、什么都不改（2026-10-19 起；`docs/COMPAT.md` C5–C8） |
 | `src/common/spoof_policy.h` | 上一条的判据本身：哪些调用方按**位置**排除（纯函数，CTest `spoof_policy`） |
 | `src/proxy/ini_parse.h` | INI 值的语法（纯函数，CTest `compat_ini`，C4）。非法或越界的值不换成默认值、不钳位：记 `configuration_invalid`，该键所属的功能组不启用（分组在 `ini_engines.h` 的 `iniGroupOf`，C97） |
-| `src/proxy/ini_engines.h` | 两个插帧引擎的 INI 布局：搬家键的新旧位置与旧名告警、`[FrameGeneration] Engine`、按实际引擎检查 `MaxGeneratedFrames`（超过引擎上限时帧生成不启用，不钳位：`engineFrameCeilingExceeded`）、另一个引擎的键 `ignored`、`[XeSSFG]` 的值、非法值的功能组（`iniGroupOf` / `iniDiagnosticOf` / `iniInvalidEffect`）（纯函数，CTest `compat_ini`，C84、C97）。节：公共 `[General]` / `[FrameGeneration]` / `[Logging]` / `[Runtime]` / `[SuperResolution]` / `[Debug]`，DLSS 专用 `[DLSSG]`（另有 `[FrameGeneration]` / `[Compatibility]` 里原位不动的 DLSS 专用键），XeSS 专用 `[XeSSFG]` |
-| `src/proxy/runtime_request.h` | 哪一次 LoadLibrary 是我们的（运行库 / 超分 snippet / NVAPI / Streamline 插件），以及 `[Runtime] Mode` 的决定（纯函数，CTest `compat_runtime_request`，C9） |
+| `src/proxy/ini_engines.h` | 两个插帧引擎的 INI 布局：搬家键的新旧位置与旧名告警、`[FrameGeneration] Engine`、按实际引擎检查 `MaxGeneratedFrames`（超过引擎上限时帧生成不启用，不钳位：`engineFrameCeilingExceeded`）、另一个引擎的键 `ignored`、`[XeSSFG]` 的值、非法值的功能组（`iniGroupOf` / `iniDiagnosticOf` / `iniInvalidEffect`）（纯函数，CTest `compat_ini`，C84、C97）。节：公共 `[General]` / `[FrameGeneration]` / `[Logging]` / `[Runtime]` / `[SuperResolution]` / `[RayReconstruction]`/ `[Debug]`，DLSS 专用 `[DLSSG]`（另有 `[FrameGeneration]` / `[Compatibility]` 里原位不动的 DLSS 专用键），XeSS 专用 `[XeSSFG]` |
+| `src/proxy/runtime_request.h` | 哪一次 LoadLibrary 是我们的（运行库 / 超分 snippet / 光线重建 snippet / NVAPI / Streamline 插件），以及 `[Runtime] Mode` 的决定（纯函数，CTest `compat_runtime_request`，C9） |
 | `src/proxy/file_hash.{h,cpp}` | `hashFile()`：随包文件与游戏自带运行库的 SHA-256。原 `src/bundle.cpp` 的内嵌资源读取、用户缓存与按部件释放 2026-09-29 删除（COMPAT C56） |
 | `src/backend/runtimes/310_9_x/backend.cpp` + `profile.h` | 310.9.x 私有接口适配、SM86 内核路由、能力和 Evaluate；运行库 SHA 与全部钩子 RVA 只在 `profile.h`（`RuntimeProfile`，310.9.1.0 与 310.9.16.0 两条，安装时按原 DLL 的 SHA-256 选一条；310.9.0.0 那条 2026-10-26 删除，C119） |
-| `src/pack/set_summary.h` | 超分包的闸门摘要 `gate_summary`（由包的生成器写入：内核包 `sr_kernels.dll` 的 INDEX 资源，或目录包的 `index.json`）与 `locate()`（`[SuperResolution] KernelSet` 落到包 DLL 还是目录）：代理的设备闸只读它，后端用 `kernelSet::summarize()` 得出同样的事实（`docs/PACK_FORMAT.md` 第二、三部分，COMPAT C73） |
+| `src/pack/set_summary.h` | 超分包与光线重建包的闸门摘要 `gate_summary`（由包的生成器写入：内核包 `sr_kernels.dll` 的 INDEX 资源，或目录包的 `index.json`；光线重建只有目录包 `dlssg_sm86\rr\index.json`）与 `locate()`（`[SuperResolution] KernelSet` 落到包 DLL 还是目录）：代理的设备闸只读它，后端用 `kernelSet::summarize()` 得出同样的事实（`docs/PACK_FORMAT.md` 第二、三部分，COMPAT C73） |
 | `src/pack/sr_pack.h` / `src/pack/kernel_set.{h,cpp}` | 超分内核包 `sr_kernels.dll` 的 MANIFEST 读取器与整包接受 / 拒用（`srPack::open`），内核集读取器与它的 `Source`（文件系统或包 DLL 的资源，`openKernelSets`）；只编进后端（`docs/PACK_FORMAT.md` 第三部分，COMPAT C79） |
 | `src/backend/diag/marker.cpp` | 在生成输出上绘制可选帧标记 |
 | `src/backend/diag/capture.{h,cpp}` | `[Debug] Capture`：游戏抓取（参数/输入/输出 → 磁盘），`Capture=0` 时完全不存在 |
@@ -523,7 +523,7 @@ grid/block 的内核发射到新内核的参数块上：轻则输出错，重则
 ## `[FrameGeneration] Engine=XeSS`：第二个插帧引擎（`src/backend/xefg/`，2026-10-14）
 
 业主 10-14：“完全无 xessfg 因为我们已经重新解包了 缺什么我们自己做”“暂时 2x”“第一版本不优化性能”。`Engine=XeSS` 用本项目自己的
-运行器（2026-10-22 起只有 CUDA 运行器，见下）跑 Intel XeSS-FG 1.3.1.78 的模型（2026-10-26 起只有 MFG-Unlocker 1.6.0 移植的 model 15：2X 走 model 18 的图，3X / 4X 走移植版自己的多帧路径，上限 `xefg::kMaxGeneratedFrames` = 3，C111），**不带、不加载 `libxess_fg.dll`**：
+运行器（2026-10-22 起只有 CUDA 运行器，见下）跑 Intel XeSS-FG 1.3.1.78 的模型（2026-10-29 起每个进程只用一个模型，安装时按 `MaxGeneratedFrames` 定：`1` = model 18 的图，只有 2X；其它 = MFG-Unlocker 1.6.0 移植的 model 15，2X–4X 都走它，上限 `xefg::kMaxGeneratedFrames` = 3；`xefg_limits.h` `modelFor`，C111、C138），**不带、不加载 `libxess_fg.dll`**：
 model 18 图的着色器（61 个 DXBC）与权重（96 个缓冲 / 纹理）在 `dlssg_sm86\xefg\xefg_kernels.dll`（`docs/PACK_FORMAT.md` 第四部分），38 次调度的
 序列编进后端（`src/backend/xefg/xe_graph.inc`（私有），由 `scripts/perf/xefg_graph.py`（私有） 从提取出的 `graph.json` 生成；第一行以下与 R2 独立
 运行器 `xe_run.exe` 的 `xe_graph.inc` 逐字节相同，运行器在 1016 / 1016 个真实抓取对上与 DLL 逐位一致）。
@@ -539,7 +539,7 @@ model 18 图的着色器（61 个 DXBC）与权重（96 个缓冲 / 纹理）在
 | 模块 | 做什么 |
 |---|---|
 | M1 读参数 | `+0x40` 指针取器取 `DLSSG.Backbuffer` / `Depth` / `MVecs` / `HUDLess` / `UI` / `OutputInterpolated` / `OutputReal` / `OutputDisableInterpolation`，每个先证明是可读的 COM 对象再 `QueryInterface(ID3D12Resource)`（C13 / C14）；`Reset`、`MultiFrameIndex` 走 `+0x60`，其余数值（子矩形、`DepthInverted`、`MvecJittered`、`MvecScale`、`Jitter`）走 `+0x58` / `+0x70` |
-| M2 上下文 | 每个设备一套：根签名 + PSO（61）、权重缓冲（上传在第一次 Evaluate 时录进**游戏的列表**，上传堆随模型常驻，不建自己的队列、不等 GPU）、16384 项着色器可见描述符环；42 个中间资源按（输出尺寸，彩色格式）建，变了就重建，旧的进“墓地”64 次 Evaluate 后才释放 |
+| M2 上下文 | 每个设备一套，在 CreateFeature（创建否决，只建本进程所选的那个模型，C138）时建好（C137）：只给能走 DXIL 路线的着色器建根签名 + PSO（`xefg_dxil_shaders.h`（私有）：3070 上 model 18 9 个、model 15 20 个，RTX 50 多 D24 / D25 / model 15 D02 / D29 / D30 的变体；其余着色器跑 CUDA，只读根签名的寄存器表），权重缓冲（上传录进**游戏给 CreateFeature 的列表**，没给列表时录进第一次 Evaluate 的列表，上传堆随模型常驻，不建自己的队列、不等 GPU）、16384 项着色器可见描述符环；42 / 48 个中间资源在所选模型第一次 Evaluate 时建，尺寸 / 格式变化时重建（`xefg_intermediates` 记每次），旧的进“墓地”64 次 Evaluate 后才释放。之后只有换设备会重建；改尺寸、倍率切换、HUD-less 切换都不建 PSO / 模块 |
 | M3 历史 | 模型只读上一帧的**网络源**（用 HUD-less 时是 HUD-less，否则是后缓冲）与上一帧的抖动、矩形（R1：上一帧的深度 / MV / UI / mvScale 不影响输出），所以历史就是一张我们自己的拷贝 + 三个标量；换句柄、换网络源、换尺寸格式、没有历史或 `Reset=1` 都按重置处理 |
 | M4 图 | 38 次调度录在调用方的列表上；游戏的 typeless 资源一律按 `typed()` 建视图（R32_TYPELESS → R32_FLOAT，D32S8 → R32_FLOAT_X8X24_TYPELESS 平面 0，RGBA8 / BGRA8 / R10 TYPELESS → UNORM）；UI 模式按 R2 修正后的 D38 规则（R10 彩色 + 8 位 UI + HUD-less = 4）；`UseHudless=0` 或没有 HUD-less → 1 / 2 |
 | M5 输出 | `OutputInterpolated` 允许 UAV 且格式就是彩色格式时直接写，否则写我们的纹理再拷；`MultiFrameIndex` 1 时 `OutputReal` = 后缓冲拷贝；`OutputDisableInterpolation` 清零（录到的运行库输出全是 0）；重置帧输出当前帧（后缓冲拷贝）、不插值、历史重新开始 |
@@ -570,7 +570,7 @@ RGBA16F 不做格式转换：Intel 的 CoreInit 自己也拒绝 R16G16B16A16_FLO
 - 描述符环 16384 项。Evaluate 里拿不到游戏的围栏，在飞的帧超过这个数就会覆盖还没执行的描述符；正常节奏下在飞 2–3 帧。
 - 42 个中间资源按格式估算（未计对齐）1080p ≈ 112 MiB、1440p ≈ 198 MiB、4K ≈ 446 MiB，另加一张网络源大小的历史纹理；都是 committed 资源，未用放置堆，第一版不优化。
 
-记录：加载器 `xefg_requested`；后端一条 `xefg_engine`（包与配置，C125）/ `xefg_unavailable`、`xefg_cuda`、`xefg_context`（第一次运行时一次：尺寸、格式、网络源、UI 模式、D25 表、输出路径、每个输入的格式与矩形）、`xefg_cuda_routes`（安装时一次）、`xefg_feature_refused`、`xefg_kernel_fatal`、`xefg_reset`（每次重置一条：`reasons` 列出同时成立的原因 `dlssg_reset` / `no_history` / `network_source_resized` / `new_feature_handle` / `network_source_switched` / `network_rect_changed`，带 `evaluate` 序号与安装后的 `ms`；前 32 次逐条，之后每 10 s 至多一条并带 `suppressed_since_last`）、`xefg_stalled`（错误级，每进程至多一条：设备上第一次 XeSS Evaluate 之后再没有插帧 Evaluate，而游戏的其他 NGX Evaluate（超分）3 s 内来了至少 60 次、插帧特性也没被释放——R4 的失败特征：Streamline 交来的 COMPUTE 列表 Close() 失败后不再调插帧；游戏没有其他 NGX 特性时只能在退出时判，`when` 为 `at_exit`）、`xefg_summary`（退出时：evaluates / generated / resets / refused_creates / rebuilds / stalled）。
+记录：加载器 `xefg_requested`；后端一条 `xefg_engine`（包与配置，C125）/ `xefg_unavailable`、`xefg_cuda`、`xefg_context`（第一次运行时一次：尺寸、格式、网络源、UI 模式、D25 表、输出路径、每个输入的格式与矩形）、`xefg_cuda_routes`（安装时一次）、`xefg_intermediates`（每次建中间资源一条：`graph`、尺寸、格式，重建时带 `previous`，C137）、`xefg_feature_refused`、`xefg_kernel_fatal`、`xefg_reset`（每次重置一条：`reasons` 列出同时成立的原因 `dlssg_reset` / `no_history` / `network_source_resized` / `new_feature_handle` / `network_source_switched` / `network_rect_changed`，带 `evaluate` 序号与安装后的 `ms`；前 32 次逐条，之后每 10 s 至多一条并带 `suppressed_since_last`）、`xefg_stalled`（错误级，每进程至多一条：设备上第一次 XeSS Evaluate 之后再没有插帧 Evaluate，而游戏的其他 NGX Evaluate（超分）3 s 内来了至少 60 次、插帧特性也没被释放——R4 的失败特征：Streamline 交来的 COMPUTE 列表 Close() 失败后不再调插帧；游戏没有其他 NGX 特性时只能在退出时判，`when` 为 `at_exit`）、`xefg_summary`（退出时：evaluates / generated / resets / refused_creates / rebuilds / stalled）。
 
 Streamline 在赛博朋克与悟空里把插帧 Evaluate 录在 **COMPUTE** 命令列表上（R4）。录进调用方列表的每条命令都必须在 COMPUTE 列表上合法：权重上传后的状态是 `NON_PIXEL_SHADER_RESOURCE | VERTEX_AND_CONSTANT_BUFFER`，不是 `GENERIC_READ`（含 `PIXEL_SHADER_RESOURCE` / `INDEX_BUFFER`，Close() 返回 `E_INVALIDARG`）。离线回放 `sm86_replay --list compute` 按这个方式录 Evaluate 并检查 Close()（失败退出码 4、`evaluate_list_close_failed`）。
 

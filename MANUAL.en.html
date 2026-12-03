@@ -132,7 +132,7 @@ footer { font-size: .85rem; color: var(--muted); border-top: 1px solid var(--lin
   <div class="eyebrow">Installation manual · step by step, written for a first install</div>
   <h1>DLSSG Installation Manual</h1>
   <p class="lede">This project lets RTX 20 / 30 graphics cards use DLSS Frame Generation, and on RTX 40 / 50 it uses this project's frame-generation kernels by default; on RTX 30 / 20 you can also turn on this project's INT8 Super Resolution kernels. Follow the steps below one at a time: each step says where to go and what to click.</p>
-  <div class="build"><span><a href="MANUAL.html" lang="zh-CN">中文</a> · <b>English</b></span><span>For the DLSSG 0.4.2 release package</span><span>Every setting in full: <code>docs\INSTALL.en.md</code></span></div>
+  <div class="build"><span><a href="MANUAL.html" lang="zh-CN">中文</a> · <b>English</b></span><span>For the DLSSG 0.4.0 release package</span><span>Every setting in full: <code>docs\INSTALL.en.md</code></span></div>
 </header>
 
 <section class="box stop" aria-label="Read these three first">
@@ -312,7 +312,7 @@ footer { font-size: .85rem; color: var(--muted); border-top: 1px solid var(--lin
   <h3>6.4 XeSS frame generation (optional) <span class="chip all">All RTX cards</span></h3>
   <p>Following <a href="#ini">how to edit the settings file</a>, change <code>Engine=DLSS</code> under <code>[FrameGeneration]</code> to <code>Engine=XeSS</code>; nothing else needs changing: XeSS-FG (Intel's model 15) does 2X / 3X / 4X and the factory <code>MaxGeneratedFrames=3</code> (4X) works as is. Turn on DLSS frame generation in the game as usual and pick the multiplier you want. The <code>[XeSSFG]</code> section has two more settings: <code>FlowResolution</code> (<code>Coarse</code> / <code>Middle</code> / <code>Fine</code>, factory <code>Middle</code>; finer is slower) and <code>UseHudless</code> (factory <code>Auto</code> = <code>0</code>: the whole image, UI included, is interpolated, whether the game provides a HUD-less image or not; <code>1</code> requires it always, and a game that does not provide one ends with an error; <code>0</code> is the same as <code>Auto</code>). The <code>[DLSSG]</code> settings do nothing under XeSS.</p>
   <p>When the game's back buffer is RGBA16F (some HDR output uses it), XeSS refuses frame generation (FG off) with one error-level <code>xefg_feature_refused</code> record; a problem found only while running, such as a missing input XeSS needs, is one error-level <code>xefg_kernel_fatal</code> record naming the cause, and the game then exits. What XeSS cannot run never falls back to DLSS frame generation.</p>
-  <p>XeSS-FG runs Intel's model 15 as ported by MFG-Unlocker 1.6.0, shipped in the package (inside <code>dlssg_sm86\xefg\xefg_kernels.dll</code>); its 2X is Intel's model 18 graph (bit-identical to the former <code>Model=18</code>), so since 2026-10-26 there is one model and the <code>[XeSSFG] Model</code> line is gone: a line left in an old file is not read. On an RTX 3070 at 4X it is faster than the default DLSS at 1440p and about 30 % slower at 4K (offline GPU time, not frame rate). 46 of its programs are derived from Intel's and fall under Intel's XeSS SDK terms, see <code>THIRD_PARTY_NOTICES.txt</code>.</p>
+  <p>XeSS-FG runs Intel's model 15 as ported by MFG-Unlocker 1.6.0, shipped in the package (inside <code>dlssg_sm86\xefg\xefg_kernels.dll</code>); with <code>MaxGeneratedFrames=1</code> (2X only) it runs Intel's model 18 instead, any other value (factory <code>3</code>) runs model 15 at 2X / 3X / 4X, and a game process builds one model only (since 2026-10-29); the <code>[XeSSFG] Model</code> line was removed on 2026-10-26: a line left in an old file is not read. On an RTX 3070 at 4X it is faster than the default DLSS at 1440p and about 30 % slower at 4K (offline GPU time, not frame rate). 46 of its programs are derived from Intel's and fall under Intel's XeSS SDK terms, see <code>THIRD_PARTY_NOTICES.txt</code>.</p>
 
 </section>
 
@@ -327,7 +327,7 @@ footer { font-size: .85rem; color: var(--muted); border-top: 1px solid var(--lin
   </ol>
   <div class="copy-wrap">
     <div class="copy-row"><button class="copy" type="button" id="copy-report">Copy this</button><span class="copy-state" id="copy-state" role="status"></span></div>
-    <div class="scroll"><pre id="report-template">Version: 0.4.2
+    <div class="scroll"><pre id="report-template">Version: 0.4.0
 DLL in use (version.dll, or which one you switched to):
 GPU model:
 Driver version:
@@ -436,7 +436,7 @@ The problem (in which scene, how it happens):</pre></div>
 </section>
 
 <footer>
-  DLSSG 0.4.2 installation manual · Every setting in full: <code>docs\INSTALL.en.md</code> · Release notes: <code>README.en.md</code> · License: <code>LICENSE.md</code>, <code>THIRD_PARTY_NOTICES.txt</code>
+  DLSSG 0.4.0 installation manual · Every setting in full: <code>docs\INSTALL.en.md</code> · Release notes: <code>README.en.md</code> · License: <code>LICENSE.md</code>, <code>THIRD_PARTY_NOTICES.txt</code>
 </footer>
 
 </div>

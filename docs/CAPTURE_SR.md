@@ -134,7 +134,15 @@ DLSS 超分把全部时域状态留在特性内部（warped colour history、lum
 | 分辨率 | 至少覆盖玩家常用的那一档输出分辨率 | 网络本身跑在固定的内部分辨率上，但输入级与输出级随分辨率缩放 |
 | 不要 | 菜单、纯黑读盘画面、暂停界面 | 这些画面的激活值分布和游玩时无关，只会占预算 |
 
-`CaptureSRMaxGB=8` 配上默认的 lean + dedup，在 1080p 渲染下约够 1300 帧、4K 渲染下约 240 帧。
+`CaptureSRMaxGB=8` 配上默认的 lean + dedup + 最小可复现压缩（`minimal_v2`），在 1080p 渲染下可录 2000+ 帧、4K 渲染下可录 400+ 帧。
+
+### 最小可复现格式（`minimal_v2`，默认启用）
+
+- **仅 mip 0 / slice 0 + 深度仅 plane 0**：忽略渲染目标池的高 mip 级与 SR/RR 不使用的模板平面（plane 1）；
+- **子矩形裁剪**：当游戏通过 `DLSS.Render.Subrect.Dimensions.*` 传入小于底层渲染目标池的有效渲染区域时，自动仅落盘有效区域（`mvhi` 高分辨率运动矢量自动按输出尺寸保留，不误裁；深度纹理按 D3D12 规范在写盘线程 CPU 裁剪）；
+- **无损在线 zlib 压缩（`CaptureSRCompress=1`，默认开）+ 跨帧 SHA-256 去重（`CaptureSRDedup=1`）**：后台写盘线程直接生成 `.bin.zlib`（与 `sr_capture_compact.py` / `sr_capture_to_pack.py` 完全兼容），无冗余单平面 `.json` 侧车文件，`params.json` 折叠冗余 `probe[]` 槽位与失败 `reads[]`；
+- **创建参数自动补全**：即使在游戏已经创建 SR/RR 特性之后才触发抓取，`manifest.json` 也会自动从首帧探针补全合成 `creates[]` 记录并写入 `compaction` 与 `reproducibility` 元信息；
+- **光线重建（RR / feature 13）一键录制**：`[Debug] CaptureRR=8`（或直接运行 `scripts\game\dlssg_rr_capture.cmd` / `dlssg_diag.ps1 -CaptureRR 8`）共享同一套最小可复现格式。
 
 ### 磁盘与内存
 
@@ -387,7 +395,7 @@ Ray Reconstruction，不会创建超分特性，所以 `CaptureSR` 本来就录�
 
 ## 8. 已知限制
 
-- 只有 **D3D12**，只有 **NGX feature 1**（feature 13 的会话 2026-10-09 随光线重建路线删除，见第 9 节）。DLSS-G（11）和别的特性一律原样转发。
+- 只有 **D3D12**，只有 **NGX feature 1 与 feature 13**（后者见第 9 节）。DLSS-G（11）和别的特性一律原样转发。
   Vulkan 的 DLSS 走另一套接口，没有实现。
 - **第 7 节的验证全是探针程序当游戏**（写于 2026-09-18，那时真实游戏上还没跑过；之后真实游戏数据的压缩比见第 9 节末尾）。
   本文没有逐项核对的：HDR 颜色格式、高分辨率运动矢量、反向深度、带 subrect offset 的游戏、DLAA。
@@ -405,22 +413,122 @@ Ray Reconstruction，不会创建超分特性，所以 `CaptureSR` 本来就录�
 
 ---
 
-## 9. 光线重建（`[Debug] CaptureRR`，NGX feature 13）：已删除
+## 9. 光线重建（`[Debug] CaptureRR`，NGX feature 13）
 
-2026-10-09 随光线重建路线一起删除（业主决定，`docs/RR.md`）。原来 `CaptureRR=N`（= `CaptureSR=N` 加
-`CaptureFeature=13`）把同一套会话指向 feature 13——开着光线重建的游戏只创建 feature 13（第 7.1 节末尾），那是在这类
-游戏上录到 DLSS 输入的唯一办法；manifest 是 schema 3（`feature.id = 13`），平面 json 多一个 `role`，参数名另有一张表。
+> **2026-11-11**：这一节 2026-10-09 随光线重建路线删除，今天在 rr-research 分支随路线一起恢复（`docs/RR.md` 文首）。
+> 下面是删除前的说明，只改了两处与今天的规则不同的地方：已移除的键不读（C113，2026-10-09 前是只记警告），
+> `CaptureFeature` 写成 1 / 13 以外的值是 `configuration_invalid`、抓取不武装（C97，2026-10-09 前退回缺省值）。
 
-现在：
+同一套会话，指向另一个特性。**开着光线重建的游戏创建的是 feature 13，一次也不创建 feature 1**（第 7.1 节末尾
+那段"赛博朋克录不到"讲的就是这件事），所以这不是多一个超分样本的来源，而是在这类游戏上录到 DLSS 输入的唯一办法。
 
-- `[Debug] CaptureRR` 与 `CaptureFeature` 不读（2026-10-26 起，`docs/COMPAT.md` C113；此前只为告警而读）：什么都不武装，
-  `CaptureRR=N` 不等于 `CaptureSR=N`。
-- 抓取只录 feature 1：`ModCaptureSrOptions::feature` 字段保留（结构只增不减），0 与 1 照办，其它值（含 13）由后端拒绝
-  并记 `capture_sr_options`。manifest 恒为 schema 2，feature 1 的名字表、输出名与平面文件逐字照旧（`docs/COMPAT.md` C55）。
-- `nvngx_dlssd.dll` 的加载照旧武装 `CaptureSR`：开着光线重建的游戏因此会在日志里留下
-  `capture_sr_feature{stage:"other_feature",feature_id:13}`，而不是什么都不录也不说。
-- 已经录好的 schema 3 会话是普通文件，读它们的是 `dlss` 那侧的转换器（私有），不需要这个后端。
+### 9.1 键
 
-删除之前的完整说明——键、赛博朋克 2077 的两局实测（2560×1440 → 3840×2160、预设 F、游戏真正交出的 11 个平面与
-113 个非资源名字）、真实游戏数据的压缩比（主菜单 0.12–0.14、真实游玩 0.42）与 `-save=` 直接进游戏的办法——在这次
-提交之前的 git 历史里。
+```ini
+[Debug]
+CaptureRR=8              ; = CaptureSR=8 加 CaptureFeature=13
+CaptureSRStride=1
+CaptureSRBursts=1
+CaptureSRLean=0          ; 0 = 连游戏自己的输出一起录（RR 的参考图）
+CaptureSRStartKey=0
+CaptureSRStartOnCreate=1 ; 唯一可复现的起点，只在"一段 + 步长 1"下被接受
+CaptureSRDirectory=<工作目录>\rrcap\a
+```
+
+`CaptureFeature=1|13` 是真正的选择器，`CaptureRR=N` 只是"`CaptureSR=N` 且 `CaptureFeature=13`"的简写；显式写
+`CaptureFeature` 优先，两个都写时帧数取 `CaptureSR`。`CaptureFeature` 只接受 0（缺省）、1、13，其它值是一条
+`configuration_invalid`，整套 `CaptureSR` 不武装（C97）。其余每一个 `CaptureSR*` 旋钮（步长、段、预算、去重、lean、
+no-stall、按键、显存/内存池）**逐字共用**，因为两种会话只差四处：观察者认哪个 feature id、probe 扫哪张名字表、
+哪些名字算输出、每个平面落盘叫什么。缺省目录是 `dlssg_sm86\capture_rr`。
+
+武装的触发点是 **`nvngx_dlssd.dll` 的 `LoadLibrary`**，和超分那条用 `nvngx_dlss.dll` 的理由完全相同（NGX 核心在
+普通游戏线程上加载它，不在 loader lock 上；而且一定早于任何 feature-13 的 `CreateFeature`）。两个触发点共用同一个
+`call_once`，所以两份 snippet 都加载的进程仍然只安装一次。
+
+manifest 是 **schema 3**（`feature.id = 13`），`tool` 仍是 `dlssg sr capture` ——已有的读取方照样认得出来，
+是 `feature` 和 `schema` 告诉它该期待哪一套平面。离线转出来的包换成 RR 那一套
+描述（按网络而不是按预设），并给每个平面一个不必解析 NVIDIA 参数名的分类（`capture_role`）。
+
+### 9.2 赛博朋克 2077 实测（5070，驱动 610.74，`nvngx_dlssd.dll` 310.9.0.0）
+
+两局，`[RayReconstruction] Int8=1`、`ForcePreset=Auto`、帧生成同时开着（`Optimized=1`、4X）。那是 2026-10-03 之前的键，
+现在写了不读（C113）、整节等于 Off。今天要录**官方** RR2 参考，写 `[RayReconstruction] Mode=Mixed` + `Observe=N`：同一个
+310.9.0.0、同一个预设 F、一个内核都不换——但只在设备闸放行的卡上（随包的包是 RTX 30 / RTX 20，显卡名带 `RTX`，驱动 ≥ R580），
+5070 上它等于 Off；只写 `Mode=Mixed` 录到的是我们的混合 INT8 输出，不是官方参考。（赛博朋克 2077 现在自带的是
+310.9.1.0，下面这两局录的是当时的 310.9.0.0。）
+
+| | 段 A | 段 B |
+|---|---|---|
+| 请求 | 8 帧，步长 1，`StartOnCreate=1` | 40 帧，步长 30 |
+| 录到 | **8/8**，`start_reason=new_feature` | **40/40** |
+| 落盘 | 1,669.9 MB（165 个文件） | 8,194.9 MB（805 个文件） |
+| 包 | `consecutive=true`、`reproducible_start=true` | `consecutive=false`（采样，不是时间切片） |
+
+创建记录：**2560×1440 → 3840×2160**、`MaxQuality`、创建标志 `0xb` = `IsHDR` + `MVLowRes` + `DepthInverted`、
+`denoise_mode=1`、`roughness_mode=1`、`use_hw_depth=1`。预设的原始值是 **`0x80000006`**——Streamline 写的带位 31
+的提示，snippet 把它当 6 = **Preset_F = RR2**。
+
+**游戏真正交出来的平面只有 11 个**（10 个输入 + 1 个输出），合计 242.6 MiB/帧（去重后落盘 208.7 MB/帧）：
+
+| NGX 名字 | `capture_role` | 格式 | 尺寸 | 字节 |
+|---|---|---|---|---:|
+| `Color` | `color` | R16G16B16A16_FLOAT | 2560×1440 | 29,491,200 |
+| `Depth` | `depth` | R32_FLOAT | 2560×1440 | 14,745,600 |
+| `MotionVectors` | `motion` | R16G16B16A16_FLOAT | 2560×1440 | 29,491,200 |
+| `GBuffer.Normals` | `normals` | R16G16B16A16_FLOAT | 2560×1440 | 29,491,200 |
+| `DLSS.Input.DiffuseAlbedo` | `albedo_diffuse` | R8G8B8A8_UNORM | 2560×1440 | 14,745,600 |
+| `DLSS.Input.SpecularAlbedo` | `albedo_specular` | R8G8B8A8_UNORM | 2560×1440 | 14,745,600 |
+| `DLSSD.ColorBeforeParticles` | `color_stage` | R16G16B16A16_FLOAT | 2560×1440 | 29,491,200 |
+| `DLSSD.SpecularHitDistance` | `hit_distance_specular` | R32_FLOAT | 2560×1440 | 14,745,600 |
+| `DLSSD.ScreenSpaceSubsurfaceScatteringGuide` | `guide` | R16_FLOAT | 2560×1440 | 7,372,800 |
+| `DLSS.Input.Bias.Current.Color.Mask` | `mask_bias` | R8_UNORM | 2560×1440 | 3,686,400 |
+| `Output` | `output` | R16G16B16A16_FLOAT | 3840×2160 | 66,355,200 |
+
+**名字用的是 `DLSS.*` / `GBuffer.*` 拼写，不是 `DLSSD.*`**，只有三个后加进来的平面例外——所以两种拼写都留在表里
+是对的，而"哪一种"是这一份 snippet 加这一个游戏的性质，不是格式的性质。
+
+**没有交出来的同样是结论**：没有 `ExposureTexture`（读了，没给）、没有独立的 `GBuffer.Roughness`
+（`roughness_mode=1`，粗糙度打包在法线那张 RGBA16F 里）、没有光线方向、没有 `DisocclusionMask`、没有
+`ResponsivityMask`、没有半透明层、没有 alpha 对。赛博朋克给 RR 的是一套**最小**输入集，别的游戏会更多——这正是
+通用平面循环按录制方的文件名走、而不是按一张写死的表走的原因。
+
+每帧另有 **113 个非资源名字**被读（抖动、MV 缩放、每个平面的 subrect base、`DLSSD.Batched.Tile.Input.*`、
+`DLSSD.IndicatorLevel` 等）。第一次实测时 `unknown_read_names` 里有两个：
+`DLSSD.ResponsivityMask.Subrect.Base.{X,Y}`——`kRrNames` 补上之后为 **0**。这条机制就是这么用的：表是实测补全的，
+不是照头文件抄的。
+
+### 9.3 压缩（第一次是真实游戏数据）
+
+离线压缩，默认 zlib-6，32 线程：
+
+| | 原始 | 压缩后 | 比率 | 吞吐 |
+|---|---:|---:|---:|---|
+| 段 A（8 帧） | 1,669.92 MB | 232.37 MB | **0.1391** | 464 MB/s |
+| 段 B（40 帧） | 8,194.92 MB | 986.33 MB | **0.1204** | 751 MB/s |
+
+比第 3.2 节那两个合成场景的数字（FP16 图像 0.799）好得多。**注意这是主菜单**：固定镜头、暗、大片低熵区域，
+真实游玩内容不会这么好压。解压校验两段全过；从压缩后的会话重新转出的包与从原始会话转出的**逐字节相同**（89 个文件）。
+
+**真实游玩是 0.42**，比这里差 3 倍（同日 168 帧）。
+
+### 9.4 进游戏内：`-save=<存档名>`
+
+同日已经做完（168 帧真实游玩、4 段 + 1 段可复现起点）。
+不需要任何鼠标点击，也不需要碰主菜单：
+
+```
+bin\x64\Cyberpunk2077.exe -skipStartScreen -save=<Saved Games 里最新的那个存档目录名>
+```
+
+`-skipStartScreen` 跳过 Breaching 那道门，`-save=` 直接读档落进游戏世界（= 主菜单"继续"会读的那一份），
+110 秒后 `capture_sr_waiting_for_key` 就在游戏内等 Insert 了。
+**读档本身会新建一个 feature 13**，所以 `CaptureSRStartOnCreate=1` 的可复现起点在游戏内是免费的，
+不必去设置里把光线重建关掉再打开。
+
+### 9.5 这些抓取仍然没有覆盖的
+
+- **一个游戏、一份 snippet、一个档位**（MaxQuality、HDR、mvlo、反向深度）。别的游戏交出的平面集会不同。
+- **只有夜间街区**：读档点固定，白天 / 雨 / 室内 / 战斗 / 驾驶都没录到。
+- 没有做重放：`sm86_replay` 是 DLSS-G 的工具，光线重建这侧还没有对应的重放器，所以
+  `reproducible_start=true` 这件事目前只有录制侧的证据（`start_reason=new_feature`），没有"重放出同一张输出"的证据。
+- 2026-11-11 恢复之后这条抓取只在 CTest 上跑过（`capture_rr_options_on`：后端接受 feature 13、写 schema 3 manifest；`sr_only` 的三个 RR 用例：代理读 `CaptureFeature=13` / `CaptureRR`，在 `nvngx_dlssd.dll` 加载时武装），没有再进游戏录过。
