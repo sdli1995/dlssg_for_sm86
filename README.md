@@ -1,4 +1,4 @@
-# DLSSG for SM86（代理版）— v0.4.3-bugfix
+# DLSSG for SM86（代理版）— v0.4.3-bugfix2
 
 **中文** · [English](README.en.md)
 
@@ -38,7 +38,14 @@
 
 ## What's New — 更新说明
 
-### v0.4.3-bugfix（当前版本）
+### v0.4.3-bugfix2（当前版本）
+
+- **紧急构建/链接回归修复（#742 / #743 / #744）**：修复 `0.4.3-bugfix` 打包时因代理 DLL 同名导入库（`d3d12.lib` / `dxgi.lib`）遮蔽系统库，导致 `sm86_backend.dll` 误按**序号（Ordinal）**而非按函数名导入 `D3D12CreateVersionedRootSignatureDeserializer` 与 `CreateDXGIFactory1` 的严重构建问题。该问题曾导致：
+  - Windows 10（`19045`）等系统上开启 `[FrameGeneration] Engine=XeSS` 时在初始化阶段报错 `setup: root signature deserializer failed: 0x80004002` → `0xbad00001`（`#742` / `#743` / `#744`）；
+  - 搭配 OptiScaler（接管 `dxgi.dll`）以 `.asi` 部署时，加载 `sm86_backend.dll` 报 `load_error: 182`（`ERROR_INVALID_ORDINAL`）并提示 `No DLSSG Support`（`#742`）。
+- **新增 PE 序号导入自动化门禁**：`CMake` 已将所有代理导入库隔离输出并加上防碰撞前缀，`payload_check` 测试在发布前强制校验所有发货 DLL 零序号导入。**请所有已安装 `0.4.3-bugfix` 的用户立即更新至本版本。**
+
+### v0.4.3-bugfix
 
 - **DLSS-G & XeSS-FG `Mode=Performance` 稳定性修复**：修复帧生成性能档下的资源复用 / 别名屏障与显存生命周期隐患（已通过 40/40 D3D12 Debug Layer 端到端零报错验证）。
 - **OptiScaler 兼容修复（#734）**：修复 0.4.3 在 `[FrameGeneration] Engine=XeSS` 搭配 OptiScaler 时，合成句柄 ID 超过 OptiScaler 内部阈值（`1,000,000`）导致 `EvaluateFeature` 被截断、游戏 3D 画面黑屏的问题。
@@ -112,7 +119,7 @@
 
 > **若游戏不加载 `version.dll`**（将 `[Logging] Level=2` 运行游戏后，`dlssg_sm86\logs\dlssg_sm86.log` 中没有任何该 EXE 的记录）：退出游戏，**删除 `version.dll`**，再从 `alternatives\` 按 `winmm.dll` → `dbghelp.dll` → `dinput8.dll` → `dxgi.dll` → `d3d12.dll` 顺序**每次只换一个**重试（`dxgi.dll` 与 `d3d12.dll` 位于渲染链上，最后再试且切勿同时放两个）。详见 `MANUAL.html` 与 `alternatives\README.md`。
 
-### 2. 发布包内容（v0.4.3-bugfix）
+### 2. 发布包内容（v0.4.3-bugfix2）
 
 | 路径 | 体积 | 说明 |
 |---|---:|---|
