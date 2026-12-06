@@ -1,4 +1,4 @@
-# DLSSG for SM86（代理版）— v0.4.3
+# DLSSG for SM86（代理版）— v0.4.3-bugfix
 
 **中文** · [English](README.en.md)
 
@@ -38,7 +38,16 @@
 
 ## What's New — 更新说明
 
-### v0.4.3（当前版本）
+### v0.4.3-bugfix（当前版本）
+
+- **DLSS-G & XeSS-FG `Mode=Performance` 稳定性修复**：修复帧生成性能档下的资源复用 / 别名屏障与显存生命周期隐患（已通过 40/40 D3D12 Debug Layer 端到端零报错验证）。
+- **OptiScaler 兼容修复（#734）**：修复 0.4.3 在 `[FrameGeneration] Engine=XeSS` 搭配 OptiScaler 时，合成句柄 ID 超过 OptiScaler 内部阈值（`1,000,000`）导致 `EvaluateFeature` 被截断、游戏 3D 画面黑屏的问题。
+- **21:9 超宽屏黑边修复（#699）**：修复 21:9 比例游戏启用 XeSS-FG 时的黑边闪烁与画面偏移问题。
+- **多卡同架构与 Streamline 2 兼容（#674 / #727）**：修复双同架构 NVIDIA 显卡环境下部分适配器能力查询未桥接导致的 `0xBAD00002`；代理与后端延迟监听统一直接挂载 `kernelbase!LoadLibrary*`，兼容绕过 `kernel32` 跳转桩的新版 Streamline 与第三方补丁。
+- **子目录 `.asi` 部署兼容与超分/光线重建巩固（#688 / #732 / #740）**：当代理以 `.asi` 放入子目录（如赛博朋克 2077 CET `bin\x64\plugins\`）时，若同目录缺少随包资源，将自动回退查找游戏 EXE 同目录的 `dlssg_sm86\` 与 `dlssg_sm86.ini`；超分 / 光线重建运行库在已固定拦截后直接复用同一模块句柄，消除重复加载映射出未钩住副本的风险。
+- **PTX JIT 缓存迁入游戏目录**：PTX 编译缓存由 `%LOCALAPPDATA%\DlssgSm86` 迁至游戏内 `dlssg_sm86\jit\`，升级与干净卸载互不冲突。
+
+### v0.4.3
 
 1. **DLSS 超分辨率（SR）与光线重建（RR）推出「精确档 / 性能档」双档位，帧率直观大幅提升**
    - **单卡实际提速与游戏帧率预估（RTX 3080 Ti 实测参考）**：
@@ -103,7 +112,7 @@
 
 > **若游戏不加载 `version.dll`**（将 `[Logging] Level=2` 运行游戏后，`dlssg_sm86\logs\dlssg_sm86.log` 中没有任何该 EXE 的记录）：退出游戏，**删除 `version.dll`**，再从 `alternatives\` 按 `winmm.dll` → `dbghelp.dll` → `dinput8.dll` → `dxgi.dll` → `d3d12.dll` 顺序**每次只换一个**重试（`dxgi.dll` 与 `d3d12.dll` 位于渲染链上，最后再试且切勿同时放两个）。详见 `MANUAL.html` 与 `alternatives\README.md`。
 
-### 2. 发布包内容（v0.4.3）
+### 2. 发布包内容（v0.4.3-bugfix）
 
 | 路径 | 体积 | 说明 |
 |---|---:|---|
@@ -441,6 +450,24 @@ XeSS-FG 属于可选引擎且失败时不自动回退 DLSS：若游戏使用 HDR
 
 **Q12：多人联机反作弊网游可以用吗？**
 **绝对不可以。** 任何反作弊系统都可能拦截或封禁本地代理 DLL，请仅在单机/离线游戏中使用。
+
+**Q13：UE5 游戏在新版 NVIDIA 驱动（如 621.x，尤其是 621.47）下搭配 Streamline / 帧生成出现随机白光闪烁、奇怪绿点或帧节奏卡顿？**
+这是**驱动层兼容性问题**（公开 Issue 与我们自己的实机验证均已复现：例如《影之刃零》等 UE5 游戏开启 VSM / 光追阴影时在 621.x 下可能不定期闪烁，部分机型在 621.01+ 下帧生成节奏锁死）。
+- **排查方式**：用 `[Debug] ToggleOfficialKey=F9` 在游戏内切换官方 FP16——若切回官方原版仍同样闪烁，即确认为驱动问题而非本项目的 INT8 加速所致。
+- **解决办法**：建议使用 **DDU（Display Driver Uninstaller）** 清理并重装较稳的驱动版本（如 **610.88 / 617.49**，或避开 **621.47** 改用 **621.14 / 621.40**），并清理重建游戏着色器缓存。
+
+**Q14：《龙之信条 2》《PRAGMATA》等 Capcom RE 引擎游戏放进代理后启动秒崩（即使 `Enabled=0` 也报 `0xC000001D`）？**
+Capcom RE Engine 自带模块完整性/反篡改检测，单独注入任何未绕过校验的本地代理 DLL 都会触发崩溃。请先安装 **REFramework**，再配合本代理使用。
+
+**Q15：在《赛博朋克 2077》中把代理作为 CET `.asi` 放进 `bin\x64\plugins\` 后帧生成不生效、或开启超分后游戏内 DLSS 选项消失？**
+`0.4.3-bugfix` 已支持自动回退到游戏 EXE 同目录（`bin\x64\`）查找随包的 `dlssg_sm86\` 与 `dlssg_sm86.ini`；但仍强烈建议清理旧版残留，确保 `dlssg_sm86\` 完整复制到 `bin\x64\plugins\`（或至少完整保留在 `bin\x64\`），避免混放不同版本的 DLL。另请注意 `ToggleOfficialKey` 只填**单个按键名**（例如 `F9` 或 `Insert`），写成 `F9 / INSERT` 会判定非法导致热键关闭。
+
+**Q16：`[DLSSG]` / `[XeSSFG] Mode=Quality | Performance` 具体起什么作用？和游戏里的光追档位有关吗？**
+与游戏内的光追开关/档位完全无关。该项仅控制帧生成（FG）AI 网络的运行模式：`Quality`（默认）为逐位精确/满精度路径；`Performance` 启用 INT8 2:4 稀疏加速及显存优化路径（XeSS-FG 同时包含半分辨率优化），帧生成耗时更低、显存占用更小。
+
+**Q17：为什么开启光线重建（RR）加速后，超分（SR）的 Preset K / L / M 会被替代？《赛博朋克 2077》为什么开不了 `[DLSSG] Preset=B`？**
+- **RR 覆盖 SR 预设**：这是 NVIDIA NGX 的原生机制——Preset K/L/M 仅用于单独超分，一旦游戏开启光线重建（RR），NGX 会改由 RR 预设（Preset F）统一负责 SR + RR。
+- **`[DLSSG] Preset=B` 无效**：Preset B 需要游戏同时提供 `HUD-less` 与 `UI Alpha` 两个平面；《赛博朋克 2077》等未向 DLSS-G 提供 UI 平面的游戏会记录 `preset_ineffective` 并维持默认路径，可改用 `Preset=A` 或 `Preset=C`。
 
 ---
 
