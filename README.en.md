@@ -1,4 +1,4 @@
-# DLSSG for SM86 (Proxy Build) — v0.4.3
+# DLSSG for SM86 (Proxy Build) — v0.4.3-bugfix
 
 [中文](README.md) · **English**
 
@@ -38,7 +38,16 @@ Unified **Windows x64 / D3D12** proxy layer that enables and accelerates **NVIDI
 
 ## What's New
 
-### v0.4.3 (Current)
+### v0.4.3-bugfix (Current)
+
+- **DLSS-G & XeSS-FG `Mode=Performance` Stability Fixes**: Fixed D3D12 resource aliasing barriers and VRAM lifetime hazards in Performance mode (verified 40/40 with zero D3D12 Debug Layer errors).
+- **OptiScaler Compatibility Fix (#734)**: Fixed 0.4.3 `Engine=XeSS` black screen (`evaluates=0`) when paired with OptiScaler by keeping synthetic NGX handle IDs strictly below OptiScaler's `1,000,000` internal threshold.
+- **21:9 Ultrawide Letterbox Fix (#699)**: Fixed XeSS-FG flickering and subrect offsets when games render with 21:9 letterbox borders (`OutputInterpolatedSubrect` & border copy).
+- **Multi-GPU & Streamline 2 Hardening (#674 / #727)**: Fixed `GetFeatureRequirements` bridging across dual/multi same-architecture GPUs (`0xBAD00002`), and detoured `kernelbase!LoadLibrary*` directly in both the proxy and `fg_gate`'s deferred `_nvngx.dll` watcher for Streamline 2 and third-party patchers.
+- **Subdirectory `.asi` Deployment & Snippet Pinning (#688 / #732 / #740)**: Automatically falls back to the game EXE directory when a subdirectory proxy (such as CET's `bin\x64\plugins\*.asi`) does not have a local `dlssg_sm86\` folder or `dlssg_sm86.ini`; reuses already-pinned SR/RR snippet handles directly to avoid unhooked duplicate loads.
+- **Per-Game PTX JIT Cache**: Moved the PTX JIT cubin cache from `%LOCALAPPDATA%\DlssgSm86` into the game's `dlssg_sm86\jit\` folder for conflict-free upgrades and clean uninstalls.
+
+### v0.4.3
 
 1. **DLSS Super Resolution (SR) & Ray Reconstruction (RR): Precision / Performance Tiers with Real-World Speedups**
    - **Real Pass Speedups & Expected In-Game FPS Gains (RTX 3080 Ti Reference)**:
@@ -103,7 +112,7 @@ Unified **Windows x64 / D3D12** proxy layer that enables and accelerates **NVIDI
 
 > **If the game does not load `version.dll`** (set `[Logging] Level=2`, run the game, and check `dlssg_sm86\logs\dlssg_sm86.log` — if empty, `version.dll` wasn't loaded): quit, **delete `version.dll`**, and try one proxy at a time from `alternatives\` in order: `winmm.dll` → `dbghelp.dll` → `dinput8.dll` → `dxgi.dll` → `d3d12.dll` (only one proxy at a time; `dxgi`/`d3d12` sit on the render path and should be tried last, never together). See `MANUAL.en.html` and `alternatives\README.md`.
 
-### 2. Package Layout (v0.4.3)
+### 2. Package Layout (v0.4.3-bugfix)
 
 | Path | Size | Purpose |
 |---|---:|---|
@@ -411,6 +420,24 @@ RTX 20 ships full DLSS-G plus Precision & 100% dense Performance parity sets for
 
 **Q12: Can I use this in online anti-cheat games?**
 **Never.** Use strictly in offline / single-player games.
+
+**Q13: Random flickering, white flashes, green dots, or stalled frame pacing in UE5 games on newer NVIDIA drivers (621.x, especially 621.47)?**
+This is a **driver-level Streamline / UE5 incompatibility** reproduced both in community reports and our own testing (e.g., *Phantom Blade Zero* with UE5 VSM/RT shadows flickering under 621.x, or stalled frame pacing on some 30-series laptops with 621.01+).
+- **How to verify**: Use `[Debug] ToggleOfficialKey=F9` in-game to flip to Official FP16 — if Official FP16 flickers identically, the driver is the cause.
+- **Workaround**: Clean-install a known-good driver with **DDU** (**610.88 / 617.49**, or **621.14 / 621.40** instead of **621.47**) and let the game recompile shaders.
+
+**Q14: Capcom RE Engine games (*Dragon's Dogma 2*, *PRAGMATA*, etc.) crash immediately at startup (`0xC000001D`, even with `Enabled=0`).**
+RE Engine's anti-tamper checks abort when an unbypassed local proxy DLL is loaded. Install **REFramework** in the game directory alongside this mod.
+
+**Q15: Installing as a CET `.asi` under `bin\x64\plugins\` in *Cyberpunk 2077* fails or hides in-game DLSS Super Resolution options.**
+`0.4.3-bugfix` automatically falls back to the game EXE folder (`bin\x64\`) for `dlssg_sm86\` and `dlssg_sm86.ini` when missing beside the `.asi`, though copying the complete package cleanly (with no mixed files from older releases) is still recommended. Also note `ToggleOfficialKey` accepts a **single** key name (e.g. `F9`, not `F9 / INSERT`).
+
+**Q16: What does `[DLSSG]` / `[XeSSFG] Mode=Quality | Performance` do? Does it change in-game ray-tracing quality?**
+It has nothing to do with in-game RT settings. It only selects Frame Generation's AI path: `Quality` (default, bit-exact FP16) vs `Performance` (INT8 2:4 sparse / lower-VRAM fast path; XeSS-FG also includes half-resolution optimization).
+
+**Q17: Why does enabling Ray Reconstruction override SR Presets K/L/M, and why doesn't `[DLSSG] Preset=B` apply in *Cyberpunk 2077*?**
+- **RR overrides SR presets**: By NVIDIA NGX design, Presets K/L/M apply to SR-only sessions; once Ray Reconstruction is active, RR Preset F drives both SR and RR.
+- **`[DLSSG] Preset=B` ineffective**: Preset B requires the game to pass both `HUD-less` and `UI Alpha` planes; titles like *Cyberpunk 2077* that omit the UI plane log `preset_ineffective` and stay on the runtime default (use `Preset=A` or `Preset=C` instead).
 
 ---
 
