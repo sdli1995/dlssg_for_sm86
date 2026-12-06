@@ -1,4 +1,4 @@
-# DLSSG for SM86 (Proxy Build) — v0.4.3-bugfix
+# DLSSG for SM86 (Proxy Build) — v0.4.3-bugfix2
 
 [中文](README.md) · **English**
 
@@ -38,7 +38,14 @@ Unified **Windows x64 / D3D12** proxy layer that enables and accelerates **NVIDI
 
 ## What's New
 
-### v0.4.3-bugfix (Current)
+### v0.4.3-bugfix2 (Current)
+
+- **Critical Build / Linker Regression Fix (#742 / #743 / #744)**: Fixed a `0.4.3-bugfix` packaging/linking bug where same-named proxy import libraries (`d3d12.lib` / `dxgi.lib`) shadowed the Windows SDK import libraries during the Ninja build, causing `sm86_backend.dll` to import `D3D12CreateVersionedRootSignatureDeserializer` and `CreateDXGIFactory1` by **ordinal** instead of by name. That caused:
+  - `[FrameGeneration] Engine=XeSS` initialization failures (`setup: root signature deserializer failed: 0x80004002` → `0xbad00001`) on Windows 10 (`19045`) and other Windows builds (`#742` / `#743` / `#744`);
+  - `sm86_backend.dll` load failures (`load_error: 182` / `ERROR_INVALID_ORDINAL`, `No DLSSG Support`) when paired with OptiScaler / custom `dxgi.dll` proxies (`#742`).
+- **Automated PE Ordinal-Import Guard**: Isolated all proxy import libraries in CMake with a non-colliding prefix and added a PE import-table check to `payload_check` in CTest enforcing zero ordinal imports across shipped DLLs. **Everyone on `0.4.3-bugfix` should update to `0.4.3-bugfix2` immediately.**
+
+### v0.4.3-bugfix
 
 - **DLSS-G & XeSS-FG `Mode=Performance` Stability Fixes**: Fixed D3D12 resource aliasing barriers and VRAM lifetime hazards in Performance mode (verified 40/40 with zero D3D12 Debug Layer errors).
 - **OptiScaler Compatibility Fix (#734)**: Fixed 0.4.3 `Engine=XeSS` black screen (`evaluates=0`) when paired with OptiScaler by keeping synthetic NGX handle IDs strictly below OptiScaler's `1,000,000` internal threshold.
@@ -112,7 +119,7 @@ Unified **Windows x64 / D3D12** proxy layer that enables and accelerates **NVIDI
 
 > **If the game does not load `version.dll`** (set `[Logging] Level=2`, run the game, and check `dlssg_sm86\logs\dlssg_sm86.log` — if empty, `version.dll` wasn't loaded): quit, **delete `version.dll`**, and try one proxy at a time from `alternatives\` in order: `winmm.dll` → `dbghelp.dll` → `dinput8.dll` → `dxgi.dll` → `d3d12.dll` (only one proxy at a time; `dxgi`/`d3d12` sit on the render path and should be tried last, never together). See `MANUAL.en.html` and `alternatives\README.md`.
 
-### 2. Package Layout (v0.4.3-bugfix)
+### 2. Package Layout (v0.4.3-bugfix2)
 
 | Path | Size | Purpose |
 |---|---:|---|
