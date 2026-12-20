@@ -239,6 +239,16 @@
   .field:first-child{border-top:0; padding-top:2px}
   .field[hidden]{display:none}
 
+  .sr-tiers{border-top:1px solid var(--stroke); padding-top:14px}
+  .sr-tiers summary{cursor:pointer; color:var(--nv-hi); font-size:13.5px; font-weight:650}
+  .tier-grid{
+    display:grid; gap:16px 20px; margin-top:14px;
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));
+  }
+  .tier-grid .field{min-width:0; border:0; padding:0}
+  .tier-grid label{flex-wrap:wrap}
+  .tier-grid .def{display:none}
+
   .field-head{
     display:flex; align-items:center; justify-content:space-between;
     gap:10px; margin-bottom:8px; flex-wrap:wrap;
@@ -652,6 +662,23 @@ const T = {
 /* =========================================================================
    字段定义（核心功能在前，运行库 / 日志 / 调试等非常用项在后）
    ========================================================================= */
+const SR_TIER_OPTIONS = [
+  ['Auto',   { zh: 'Auto · 默认', en: 'Auto · Default' }],
+  ['Native', { zh: 'Native · 游戏原生', en: 'Native · Game preset' }],
+  ['Off',    { zh: 'Off · 关闭', en: 'Off' }],
+  ...['M-PERF', 'L-PERF', 'M-INT8', 'L-INT8', 'M-FP16', 'L-FP16'].map(v => [v, v])
+];
+const SR_TIERS = [
+  ['TierDLAA',             { zh: 'DLAA', en: 'DLAA' }],
+  ['TierQuality',          { zh: '质量', en: 'Quality' }],
+  ['TierBalanced',         { zh: '平衡', en: 'Balanced' }],
+  ['TierPerformance',      { zh: '性能', en: 'Performance' }],
+  ['TierUltraPerformance', { zh: '超级性能', en: 'Ultra Performance' }],
+  ['TierUltraQuality',     { zh: '超级质量', en: 'Ultra Quality' }]
+].map(([key, label]) => ({
+  key, label, type: 'select', def: 'Auto', options: SR_TIER_OPTIONS, tier: true
+}));
+
 const SECTIONS = [
   {
     sec: 'General',
@@ -818,7 +845,8 @@ const SECTIONS = [
           zh: '<b>性能档（Auto-PERF）</b> = 首选：DLAA / 质量 / 平衡保持游戏原生，性能与超级性能档自动启用 RTX 30 2:4 硬件稀疏加速（RTX 20 自动走稠密对等版），兼顾速度与远景清晰。<br><b>精确档（Auto-INT8）</b> = 高保真 INT8，画质几乎与官方无差别。<br><b>M-* / L-*</b> = 全局锁定预设 M 或 L；<b>*-FP16</b> = 官方基线对照。',
           en: '<b>Performance (Auto-PERF)</b> = recommended: keeps DLAA / Quality / Balanced Native and accelerates Performance & UltraPerformance with RTX 30 2:4 hardware sparsity (100% dense parity on RTX 20).<br><b>Precision (Auto-INT8)</b> = near-lossless INT8.<br><b>M-* / L-*</b> = global preset lock; <b>*-FP16</b> = official FP16 reference.'
         }
-      }
+      },
+      ...SR_TIERS
     ]
   },
   {
@@ -1019,6 +1047,15 @@ let sourceLines = [];
 let originalText = '';
 let baseName = 'dlssg_sm86.ini';
 
+// Match existing tier keys without changing their spelling on export.
+function fieldId(sec, key) {
+  if (sec === 'SuperResolution') {
+    const tier = SR_TIERS.find(t => t.key.toLowerCase() === key.toLowerCase());
+    if (tier) key = tier.key;
+  }
+  return sec + '.' + key;
+}
+
 function parseIni(text) {
   const lines = text.replace(/\r\n?/g, '\n').split('\n');
   const values = {}, present = {};
@@ -1030,7 +1067,7 @@ function parseIni(text) {
     if (m) { cur = m[1].trim(); return; }
     const eq = line.indexOf('=');
     if (eq < 0 || cur === null) return;
-    const id = cur + '.' + line.slice(0, eq).trim();
+    const id = fieldId(cur, line.slice(0, eq).trim());
     values[id] = line.slice(eq + 1).trim();
     present[id] = i;
   });
@@ -1090,7 +1127,7 @@ function buildIni() {
     if (m) { cur = m[1].trim(); continue; }
     const eq = lines[i].indexOf('=');
     if (eq < 0 || cur === null) continue;
-    present[cur + '.' + lines[i].slice(0, eq).trim()] = i;
+    present[fieldId(cur, lines[i].slice(0, eq).trim())] = i;
   }
 
   const adds = [];
@@ -1103,6 +1140,7 @@ function buildIni() {
       if (present[id] !== undefined) {
         const i = present[id], line = lines[i];
         const eq = line.indexOf('=');
+        if (f.tier && line.slice(eq + 1).trim() === val) continue;
         const ws = line.slice(eq + 1).match(/^[ \t]*/)[0];
         lines[i] = line.slice(0, eq + 1) + ws + val;
       } else {
@@ -1124,7 +1162,28 @@ function buildIni() {
 /* =========================================================================
    渲染
    ========================================================================= */
-function render() {
+function renderSrTiers(sec, open) {
+  const details = document.createElement('details');
+  details.className = 'sr-tiers';
+  details.open = open ?? SR_TIERS.some(t => state[sec.sec + '.' + t.key] !== t.def);
+  const summary = document.createElement('summary');
+  summary.textContent = L({ zh: '按画质档位单独设置', en: 'Overrides by quality level' });
+  details.appendChild(summary);
+  const help = document.createElement('p');
+  help.className = 'help';
+  help.textContent = L({
+    zh: '只需修改想单独设置的档位。未设置的档位保留 Auto 时不会向 INI 添加新键。所有档位只能共用一种加速内核（PERF 或 INT8）。',
+    en: 'Change only the levels you want to override. Leaving a new setting on Auto keeps it out of the INI. Use either PERF or INT8 across all levels.'
+  });
+  details.appendChild(help);
+  const grid = document.createElement('div');
+  grid.className = 'tier-grid';
+  for (const f of SR_TIERS) grid.appendChild(renderField(sec, f));
+  details.appendChild(grid);
+  return details;
+}
+
+function render(tiersOpen) {
   const root = document.getElementById('controls');
   root.innerHTML = '';
   let advDividerShown = false;
@@ -1151,7 +1210,10 @@ function render() {
 
     const body = document.createElement('div');
     body.className = 'fields';
-    for (const f of s.fields) body.appendChild(renderField(s, f));
+    for (const f of s.fields) {
+      if (!f.tier) body.appendChild(renderField(s, f));
+    }
+    if (s.sec === 'SuperResolution') body.appendChild(renderSrTiers(s, tiersOpen));
     card.appendChild(body);
     root.appendChild(card);
   }
@@ -1284,12 +1346,52 @@ function updateValidation() {
   }
   const srMode = String(state['SuperResolution.Mode'] ?? 'Off');
   const srValid = new Set(['off', 'auto-perf', 'auto-int8', 'm-int8', 'l-int8', 'm-perf', 'l-perf', 'm-fp16', 'l-fp16']);
+  const families = new Map();
+  let hasOverrides = false;
+  let usesMode = false;
+  for (const { key } of SR_TIERS) {
+    const value = state['SuperResolution.' + key];
+    const option = SR_TIER_OPTIONS.find(([v]) => v.toLowerCase() === value.toLowerCase());
+    if (!option) {
+      hasOverrides = true;
+      items.push(['err', L({
+        zh: `<b>${key} = ${esc(value)}</b> 无效。请选择列表中的预设或 Auto。`,
+        en: `<b>${key} = ${esc(value)}</b> is invalid. Select a listed preset or Auto.`
+      })]);
+      continue;
+    }
+    const [preset] = option;
+    if (preset === 'Auto') {
+      // Auto-* accelerates only Performance and Ultra Performance by default.
+      if (!/^auto-/i.test(srMode) || key === 'TierPerformance' || key === 'TierUltraPerformance') {
+        usesMode = true;
+      }
+    } else {
+      hasOverrides = true;
+      const family = preset.split('-')[1];
+      if (family === 'PERF' || family === 'INT8') families.set(family, key);
+    }
+  }
+  const modeFamily = srMode.toUpperCase().split('-')[1];
+  if (families.size > 1) {
+    const perf = families.get('PERF'), int8 = families.get('INT8');
+    items.push(['err', L({
+      zh: `<b>${perf}</b> 使用 PERF，<b>${int8}</b> 使用 INT8。混用会停用超分（<code>configuration_invalid</code>）。请统一加速类型，或将冲突档位改为 Native 或 FP16。`,
+      en: `<b>${perf}</b> uses PERF and <b>${int8}</b> uses INT8. Mixing them disables SR (<code>configuration_invalid</code>). Choose one family or use Native or FP16 for the conflicting levels.`
+    })]);
+  } else if (usesMode && families.size && /^(PERF|INT8)$/.test(modeFamily) &&
+             srValid.has(srMode.toLowerCase()) && !families.has(modeFamily)) {
+    items.push(['warn', L({
+      zh: `超分模式 <b>${esc(srMode)}</b> 与单独设置的档位使用不同的加速类型。请检查保留 Auto 的档位，避免混用 PERF 和 INT8。`,
+      en: `SR mode <b>${esc(srMode)}</b> and the overrides use different acceleration families. Check levels left on Auto to avoid mixing PERF and INT8.`
+    })]);
+  }
   if (!srValid.has(srMode.toLowerCase())) {
     items.push(['err', L({
       zh: `<b>SuperResolution.Mode = ${esc(srMode)}</b> 无效：仅支持 Off / Auto-PERF / Auto-INT8 / M-PERF / L-PERF / M-INT8 / L-INT8 / M-FP16 / L-FP16。`,
       en: `<b>SuperResolution.Mode = ${esc(srMode)}</b> is invalid: allowed values are Off, Auto-PERF, Auto-INT8, M-PERF, L-PERF, M-INT8, L-INT8, M-FP16, L-FP16.`
     })]);
-  } else if (srMode.toLowerCase() !== 'off') {
+  } else if (!hasOverrides && srMode.toLowerCase() !== 'off') {
     const low = srMode.toLowerCase();
     const isPerf = low.endsWith('-perf');
     const isAuto = low.startsWith('auto-');
@@ -1385,7 +1487,7 @@ function setLang(l) {
   LANG = l;
   localStorage.setItem('dlssg_lang', l);
   applyStatic();
-  render();
+  render(document.querySelector('.sr-tiers')?.open);
   refresh();
 }
 
