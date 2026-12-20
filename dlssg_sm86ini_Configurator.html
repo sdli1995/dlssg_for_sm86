@@ -578,11 +578,15 @@ MaxGeneratedFrames=3
 ; Only for Engine=DLSS / 仅 Engine=DLSS 生效
 ; 0=stock, 1=bit-exact accel (default), 2=tier 1 + lossy image kernels, 3=max lossy speed
 Optimized=1
+; Quality (default, bit-exact) | Performance (INT8 2:4 sparse + zero-cand fast path, lower VRAM)
+Mode=Quality
 ; A=default, B=UI recomposition, C=FG Lite (faster, slightly lower HUD/edge quality)
 Preset=A
 
 [XeSSFG]
 ; Only for Engine=XeSS / 仅 Engine=XeSS 生效
+; Quality (default, bit-exact) | Performance (INT8 2:4 sparse + half-res fast path, lower VRAM)
+Mode=Quality
 ; Optical flow: Coarse | Middle (default) | Fine | CoarseAt4K (Coarse >= 4K, else Middle)
 FlowResolution=Middle
 ; UI composition: Auto/0=off (default, interpolate full frame), 1=strict HUD-less + UI composite
@@ -591,6 +595,7 @@ UseHudless=Auto
 [SuperResolution]
 ; RTX 30 / 20 only. Off (default) | Auto-PERF (Performance tier) | Auto-INT8 (Precision tier)
 ; Global preset override: M-PERF / L-PERF (Performance) | M-INT8 / L-INT8 (Precision) | M-FP16 / L-FP16 (baseline)
+; Optional per-tier keys: TierDLAA / TierQuality / TierBalanced / TierPerformance / TierUltraPerformance / TierUltraQuality
 Mode=Off
 
 [RayReconstruction]
@@ -737,6 +742,19 @@ const SECTIONS = [
         }
       },
       {
+        key: 'Mode',
+        label: { zh: 'DLSS-G 模式', en: 'DLSS-G mode' },
+        type: 'select', def: 'Quality',
+        options: [
+          ['Quality',     { zh: 'Quality · 质量（默认）', en: 'Quality (default)' }],
+          ['Performance', { zh: 'Performance · 性能', en: 'Performance' }]
+        ],
+        help: {
+          zh: '<b>Performance</b> 使用 INT8 2:4 稀疏加速，降低 DLSS-G 的显存占用。',
+          en: '<b>Performance</b> uses 2:4 sparse INT8 to reduce DLSS-G memory usage.'
+        }
+      },
+      {
         key: 'Preset',
         label: { zh: '渲染预设', en: 'Render preset' },
         type: 'select', def: 'A',
@@ -760,6 +778,19 @@ const SECTIONS = [
       en: 'Active only when Engine=XeSS (model follows MaxGeneratedFrames: 1=model 18, 2/3=model 15).'
     },
     fields: [
+      {
+        key: 'Mode',
+        label: { zh: 'XeSS-FG 模式', en: 'XeSS-FG mode' },
+        type: 'select', def: 'Quality',
+        options: [
+          ['Quality',     { zh: 'Quality · 质量（默认）', en: 'Quality (default)' }],
+          ['Performance', { zh: 'Performance · 性能', en: 'Performance' }]
+        ],
+        help: {
+          zh: '<b>Performance</b> 使用 INT8 2:4 稀疏加速和半分辨率快速路径，降低 XeSS-FG 的显存占用。',
+          en: '<b>Performance</b> uses 2:4 sparse INT8 and a half-resolution fast path to reduce XeSS-FG memory usage.'
+        }
+      },
       {
         key: 'FlowResolution',
         label: { zh: '光流分辨率', en: 'Optical-flow resolution' },
